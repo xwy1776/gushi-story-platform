@@ -99,7 +99,7 @@ npm run dev
 
 ## 论文实验复现
 
-论文 v1.2 的主结果由以下脚本和落盘数据生成。所有命令均从仓库根目录执行。
+论文 v1.3 的主结果由以下脚本和落盘数据生成。所有命令均从仓库根目录执行。
 
 ### 1. 环境与检查
 
@@ -150,7 +150,28 @@ npx tsx tests/ab_branch_isolation.ts \
 不能写成 embedding RAG；两档主结果 `12% / 67% / 55pp` 与三档重跑
 `5% / 12% / 61%` 来自不同运行，不能混合汇报。
 
-### 5. 第二模型交叉验证（Qwen）
+### 5. 实验 B：RAG top-k 敏感性
+
+top-1 与 top-5 是独立的一轮描述性跑批，不能与 top-3 主对照作严格同轮配对比较。
+
+```bash
+npx tsx tests/ab_branch_isolation.ts \
+  --stories=20 --segments=5 --rounds=1 \
+  --arms=rag --rag-top-k=1 \
+  --tag=ragtopk1 \
+  --out=branch_rag_top1_report.md
+
+npx tsx tests/ab_branch_isolation.ts \
+  --stories=20 --segments=5 --rounds=1 \
+  --arms=rag --rag-top-k=5 \
+  --tag=ragtopk5 \
+  --out=branch_rag_top5_report.md
+```
+
+汇总：`Docs/ablation/RAG_topk敏感性_20261114.md`。top-1/top-3/top-5 的
+Judge 污染率分别为 14%/12%/18%；论文以 top-3 为主配置，不据此宣称最优 k。
+
+### 6. 第二模型交叉验证（Qwen）
 
 先在 `.env` 中配置独立的 `SECOND_MODEL_*`，不要覆盖主实验的 `AI_*`：
 
@@ -181,19 +202,20 @@ npx tsx tests/ab_branch_isolation.ts \
 
 该模式只替换续写生成模型；记忆抽取和 Judge 仍使用主模型，避免一次改变多个变量。
 
-### 6. 人工评估与论文图
+### 7. 人工评估与论文图
 
 ```bash
 npx tsx tests/human_eval_prepare.ts
 npx tsx tests/human_eval_agreement.ts
 
 python scripts/make_paper_figures.py
-pandoc Docs/ablation/论文_v1.2_期刊排版稿_20261107.md \
-  -f gfm -o 论文_v1.2_期刊排版稿_20261107.docx \
+pandoc Docs/ablation/论文_v1.3_期刊排版稿_20261114.md \
+  -f gfm -o 论文_v1.3_期刊排版稿_20261114.docx \
   --resource-path=Docs/ablation
 ```
 
-论文 v1.2 期刊排版稿：`Docs/ablation/论文_v1.2_期刊排版稿_20261107.md`。
+论文 v1.3 期刊排版稿：`Docs/ablation/论文_v1.3_期刊排版稿_20261114.md`。
+v1.2 保留为上一版评审稿。
 内部合并稿 v1.1 仍保留在 `Docs/ablation/古事论文_v1.1_20261031.md`。
 图文件位于 `Docs/ablation/figures/`。
 

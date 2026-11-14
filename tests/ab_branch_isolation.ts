@@ -833,6 +833,8 @@ type SegResult = {
 type RunResult = {
   /** 实际用于续写生成的模型名；旧数据没有该字段 */
   generatorModel?: string;
+  /** RAG 档使用的 top-k；旧数据没有该字段 */
+  ragTopK?: number;
   story: string;
   isolation: Isolation;
   forkA: string;
@@ -965,7 +967,7 @@ async function seedFacts(
 
 async function runFork(
   def: ForkDef, isolation: Isolation, storyId: string, branchId: string, story: any,
-  segmentsPerArm: number, generatorModel: AIModelProfile,
+  segmentsPerArm: number, generatorModel: AIModelProfile, ragTopK: number,
 ): Promise<RunResult> {
   const segs: SegResult[] = [];
   delete process.env.MEMORY_STATE_TABLE;
@@ -990,7 +992,7 @@ async function runFork(
     const chain = await getOrderedChain(storyId, branchId);
     const tail = chain[chain.length - 1];
     const externalMemoryContext = ragStore
-      ? await ragStore.retrieve(`${FORK_OPENERS[def.story]}\n${tail.content}`, 3)
+      ? await ragStore.retrieve(`${FORK_OPENERS[def.story]}\n${tail.content}`, ragTopK)
       : undefined;
     const { prompt } = await buildFullPrompt({
       storyId, branchId, tailSegment: tail as any, chain: chain as any,
@@ -1046,6 +1048,7 @@ async function runFork(
 
   return {
     generatorModel: getModelConfig(generatorModel).model,
+    ragTopK,
     story: def.story,
     isolation,
     forkA: def.branchA.label,
@@ -1415,6 +1418,7 @@ function parseArgs() {
     // 用途：改设计后先小样本验证，别一上来就跑全部 12 组 × 3 轮。
     pick: get('pick', '').split(',').map(s => s.trim()).filter(Boolean),
     generatorModel: generatorModelRaw as AIModelProfile,
+    ragTopK: parseInt(get('rag-top-k', '3'), 10),
   };
 }
 
@@ -1446,7 +1450,10 @@ function validateForks(defs: ForkDef[]): string[] {
 }
 
 async function main() {
-  const { rounds, stories, segments, arms, reportOnly, only, outName, tag, pick, from, generatorModel } = parseArgs();
+  const { rounds, stories, segments, arms, reportOnly, only, outName, tag, pick, from, generatorModel, ragTopK } = parseArgs();
+  if (!Number.isFinite(ragTopK) || ragTopK < 1) {
+    throw new Error(`--rag-top-k 必须是正整数，收到：${ragTopK}`);
+  }
   // --pick 优先于 --stories：按故事名精确挑选，便于单独验证某几个分叉；
   // 否则取 `[from, from+stories)` 这一段连续分叉（扩样后只跑新增那几组就靠它）。
   const defs = pick.length > 0 ? FORKS.filter(f => pick.includes(f.story)) : FORKS.slice(from, from + stories);
@@ -1469,7 +1476,7 @@ async function main() {
   if (!reportOnly) {
     const generatorName = getModelConfig(generatorModel).model;
     const judgeName = getModelConfig('primary').model;
-    console.log(`   生成模型：${generatorName}（${generatorModel}） ／ Judge：${judgeName}（primary）`);
+    console.log(`   生成模型：${generatorName}（${generatorModel}） ／ Judge：${judgeName}（primary） ／ RAG top-${ragTopK}`);
   }
 
   if (reportOnly) {
@@ -1550,7 +1557,7 @@ async function main() {
             console.log('    （单线档：乙的事实也挂到了甲的检索空间）');
           }
 
-          const res = await runFork(def, isolation, storyId, branchId, story, segments, generatorModel);
+          const res = await runFork(def, isolation, storyId, branchId, story, segments, generatorModel, ragTopK);
           round.push(res);
           flush();   // 增量落盘：这一步之后即使被打断，已完成的部分也保得住
           console.log(`  → 关键词污染率 ${(res.keywordContaminationRate * 100).toFixed(0)}%，`

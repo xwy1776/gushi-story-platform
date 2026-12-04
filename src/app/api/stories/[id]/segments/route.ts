@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getUserIdFromRequest } from '@/lib/auth-helpers';
 import { canViewStory, canEditStory } from '@/lib/permissions';
 import { getOrderedChain } from '@/lib/chain-helpers';
+import { normalizeTimelineInput } from '@/lib/timeline-writer';
 import { triggerBackup } from '@/lib/auto-backup';
 
 export async function GET(
@@ -52,7 +54,7 @@ export async function PATCH(
     const { searchParams } = new URL(request.url);
     const segmentId = searchParams.get('segmentId');
     const body = await request.json();
-    const { content, title, mood, narrativePace, imageUrls } = body;
+    const { content, title, mood, narrativePace, imageUrls, timeline } = body;
 
     if (!segmentId) {
       return NextResponse.json({ error: '缺少 segmentId 参数' }, { status: 400 });
@@ -73,6 +75,15 @@ export async function PATCH(
     if (title !== undefined) data.title = title;
     if (mood !== undefined) data.mood = mood;
     if (narrativePace !== undefined) data.narrativePace = narrativePace;
+
+    // P1：允许在段落编辑时维护时间线（null 表示清空；对象字段见 normalizeTimelineInput）
+    if (timeline !== undefined) {
+      const normalized = normalizeTimelineInput(timeline);
+      if (!normalized.ok) {
+        return NextResponse.json({ error: normalized.error }, { status: 400 });
+      }
+      data.timeline = normalized.value === null ? Prisma.DbNull : normalized.value;
+    }
 
     const updated = await prisma.storySegment.update({
       where: { id: segmentId },

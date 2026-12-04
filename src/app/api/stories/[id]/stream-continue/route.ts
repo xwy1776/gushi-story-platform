@@ -11,6 +11,7 @@ import { contextSummarizer } from '@/lib/context-summarizer';
 import { characterManager } from '@/lib/character-engine';
 import { directorManager } from '@/lib/director-manager';
 import { EventTracker } from '@/lib/event-tracker';
+import { applyTimelineFromSegmentContent } from '@/lib/timeline-writer';
 import { triggerBackup } from '@/lib/auto-backup';
 
 /**
@@ -427,6 +428,16 @@ ${styleHint}，续写下一段（150-300字），与前文情节连续。`;
                   characterIds: mentionedIds,
                 })
                 .catch((e: any) => console.warn('[stream-continue] 事件提取失败:', e));
+
+              // P1：从正文识别时间线信息并写入 StorySegment.timeline
+              // （识别不到则跳过；已有 timeline 不覆盖；失败不影响正文）
+              applyTimelineFromSegmentContent({
+                storyId,
+                branchId,
+                segmentId: newSegment.id,
+                content: fullContent,
+                storyEra: story.era,
+              }).catch((e: any) => console.warn('[stream-continue] 时间线写入失败:', e));
 
               // 一致性检查
               try {

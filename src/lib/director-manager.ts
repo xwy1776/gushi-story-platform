@@ -57,35 +57,58 @@ export class DirectorManager {
 
   /**
    * 获取或创建导演状态
+   *
+   * 并发打开导演面板时，两个 GET 可能同时走到 create；storyId 是唯一键，
+   * 后一个 create 会抛唯一约束错误。这里捕获后回读一次，避免把 500 抛给前端。
    */
   async getOrCreate(storyId: string) {
     const existing = await this.getState(storyId);
     if (existing) return existing;
 
-    return prisma.directorState.create({
-      data: {
-        id: `dir_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        storyId,
-        characterStates: {},
-        worldVariables: {},
-        activeConstraints: [],
-      },
-    });
+    try {
+      return await prisma.directorState.create({
+        data: {
+          id: `dir_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          storyId,
+          characterStates: {},
+          worldVariables: {},
+          activeConstraints: [],
+        },
+      });
+    } catch (e) {
+      const raced = await this.getState(storyId);
+      if (raced) return raced;
+      throw e;
+    }
   }
 
   /**
    * 更新导演状态
+   *
+   * 默认按“合并”语义更新（适合内部只提交单个键的调用）；
+   * `options.replaceSections` 指定需要“整体替换”的 section——导演面板的删除
+   * 操作依赖这一语义：UI 会提交去掉目标键后的完整对象，若仍按合并处理，
+   * 被删的键会从 existing 中保留下来。
    */
-  async updateState(storyId: string, updates: any) {
+  async updateState(
+    storyId: string,
+    updates: any,
+    options: { replaceSections?: Array<'characterStates' | 'worldVariables'> } = {},
+  ) {
     const existing = await prisma.directorState.findUnique({ where: { storyId } });
     if (!existing) return null;
 
+    const replaceSections = new Set(options.replaceSections ?? []);
     const data: any = { updatedAt: new Date() };
     if (updates.characterStates) {
-      data.characterStates = { ...(existing.characterStates as any), ...updates.characterStates };
+      data.characterStates = replaceSections.has('characterStates')
+        ? updates.characterStates
+        : { ...(existing.characterStates as any), ...updates.characterStates };
     }
     if (updates.worldVariables) {
-      data.worldVariables = { ...(existing.worldVariables as any), ...updates.worldVariables };
+      data.worldVariables = replaceSections.has('worldVariables')
+        ? updates.worldVariables
+        : { ...(existing.worldVariables as any), ...updates.worldVariables };
     }
     if (updates.activeConstraints) {
       data.activeConstraints = updates.activeConstraints;

@@ -14,6 +14,7 @@ import { classifyGenre } from '@/lib/genre-config';
 import { PacingEngine } from '@/lib/pacing-engine';
 import { characterManager } from '@/lib/character-engine';
 import { EventTracker } from '@/lib/event-tracker';
+import { applyTimelineFromSegmentContent } from '@/lib/timeline-writer';
 import { triggerBackup } from '@/lib/auto-backup';
 import type { StorySegment } from '@/lib/prisma';
 
@@ -202,6 +203,15 @@ export async function POST(
         characterIds: mentionedIds,
       })
       .catch((e: any) => console.warn('[continue] 事件提取失败:', e));
+
+    // P1：从正文识别时间线信息并写入 StorySegment.timeline（失败不影响正文）
+    applyTimelineFromSegmentContent({
+      storyId,
+      branchId,
+      segmentId: newSegment.id,
+      content: aiResponse,
+      storyEra: story.era,
+    }).catch((e: any) => console.warn('[continue] 时间线写入失败:', e));
 
     // 叙事状态表更新（SCORE 动态状态追踪，fire-and-forget）
     // 每段写完，AI 增量更新"角色/地点/势力/关系"的符号化状态，供下次续写查表

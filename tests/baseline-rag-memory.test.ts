@@ -33,4 +33,14 @@ describe('MemoryRAGBaseline', () => {
     expect(rag.size).toBe(0);
     expect(await rag.retrieveDocs('刘备', 3)).toEqual([]);
   });
+
+  it('fails loudly when embedding is required but not configured', async () => {
+    const rag = new MemoryRAGBaseline({
+      disableEmbeddings: true,
+      requireEmbeddings: true,
+    });
+
+    expect(rag.embeddingConfigured).toBe(false);
+    await expect(rag.addTexts(['测试文档'])).rejects.toThrow('要求 embedding 检索');
+  });
 });

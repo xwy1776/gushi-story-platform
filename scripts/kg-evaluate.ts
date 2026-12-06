@@ -34,7 +34,14 @@ import { callAIText } from '../src/lib/ai-client';
 type TruthItem = {
   text: string;
   entities: Array<{ name: string; type: string }>;
-  relations: Array<{ source: string; target: string; relation: string }>;
+  relations: Array<{
+    source?: string;
+    target?: string;
+    relation?: string;
+    subject?: string;
+    object?: string;
+    predicate?: string;
+  }>;
 };
 
 const BRANCH = 'kg_eval';
@@ -45,6 +52,11 @@ const TYPE_ALIAS: Record<string, string> = {
   people: 'character',
   place: 'location',
   organization: 'faction',
+  人物: 'character',
+  地点: 'location',
+  势力: 'faction',
+  组织: 'faction',
+  事件: 'event',
 };
 const normType = (t: string) => TYPE_ALIAS[t] ?? t;
 
@@ -61,7 +73,7 @@ function calcPRF1(goldSet: Set<string>, predSet: Set<string>) {
 }
 
 async function runEval(filePath: string) {
-  const raw = fs.readFileSync(filePath, 'utf-8');
+  const raw = fs.readFileSync(filePath, 'utf-8').replace(/^\ufeff/, '');
   const truth: TruthItem = JSON.parse(raw);
 
   // 清空图谱，避免上一条故事的节点残留
@@ -72,7 +84,7 @@ async function runEval(filePath: string) {
     truth.text,
     BRANCH,
     path.basename(filePath),
-    (p) => callAIText(p, { maxTokens: 1500 }),
+    (p) => callAIText(p, { maxTokens: 1500, temperature: 0 }),
   );
 
   // 实体集合：name+type作为key
@@ -90,12 +102,21 @@ async function runEval(filePath: string) {
   }
 
   // 关系集合：source-target-relation作为key
-  const goldRel = new Set(truth.relations.map(r => `${r.source}|${r.target}|${r.relation}`));
+  const normalizedRelations = truth.relations.map(r => ({
+    source: r.source ?? r.subject ?? '',
+    target: r.target ?? r.object ?? '',
+    relation: r.relation ?? r.predicate ?? '',
+  }));
+  const goldRel = new Set(normalizedRelations
+    .filter(r => r.source && r.target && r.relation)
+    .map(r => `${r.source}|${r.target}|${r.relation}`));
   const predRel = new Set(edgePairs.map(e => `${e.s}|${e.t}|${e.type}`));
   const relMetric = calcPRF1(goldRel, predRel);
 
   // 关系（忽略关系名）：只比 source→target 对，用于绕开两套关系词汇不相交的问题
-  const goldPair = new Set(truth.relations.map(r => `${r.source}|${r.target}`));
+  const goldPair = new Set(normalizedRelations
+    .filter(r => r.source && r.target)
+    .map(r => `${r.source}|${r.target}`));
   const predPair = new Set(edgePairs.map(e => `${e.s}|${e.t}`));
   const relPairMetric = calcPRF1(goldPair, predPair);
 
@@ -111,6 +132,9 @@ async function main() {
   const evalDir = path.resolve(__dirname, '../data/eval');
   const files = fs.readdirSync(evalDir)
     .filter(f => f.startsWith('truth_') && f.endsWith('.json'))
+    // truth_chibi.json 的 text 只有“赤壁之战”四个字，不能作为抽取输入。
+    // 新版有效真值是 truth_chibi_v2.json。
+    .filter(f => f !== 'truth_chibi.json')
     .map(f => path.join(evalDir, f));
 
   if (files.length === 0) {
@@ -135,6 +159,27 @@ async function main() {
     关系F1: r.relMetric.f1.toFixed(3),
     关系F1_忽略关系名: r.relPairMetric.f1.toFixed(3),
   })));
+
+  const reportPath = path.join(evalDir, 'kg_eval_real_report.md');
+  const lines = [
+    '# KG 真实抽取评测',
+    '',
+    '> 抽取模型：主模型；temperature=0；旧的四字无效 `truth_chibi.json` 已排除。',
+    '',
+    '| 文件 | 实体P | 实体R | 实体F1 | 关系P | 关系R | 关系F1 | 关系F1（忽略关系名） |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|',
+    ...results.map(r => `| ${r.file} | ${r.entMetric.precision.toFixed(3)} | `
+      + `${r.entMetric.recall.toFixed(3)} | ${r.entMetric.f1.toFixed(3)} | `
+      + `${r.relMetric.precision.toFixed(3)} | ${r.relMetric.recall.toFixed(3)} | `
+      + `${r.relMetric.f1.toFixed(3)} | ${r.relPairMetric.f1.toFixed(3)} |`),
+    '',
+    '## 口径说明',
+    '',
+    '- 实体按 `name|type` 严格匹配；中文类型已归一化为图谱类型。',
+    '- 严格关系 F1 同时比较方向与关系名；关系词汇表未完全对齐，因此另报“忽略关系名”的 source→target F1。',
+  ];
+  fs.writeFileSync(reportPath, lines.join('\n'), 'utf-8');
+  console.log(`\n📄 Markdown 报告：${reportPath}`);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

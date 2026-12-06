@@ -294,8 +294,8 @@ export interface AIModelConfig {
   apiKey?: string;
 }
 
-/** primary = 原有主实验模型；secondary = 第二模型交叉验证 */
-export type AIModelProfile = 'primary' | 'secondary';
+/** primary = 主实验；secondary = Qwen；tertiary = Kimi 等第三模型 */
+export type AIModelProfile = 'primary' | 'secondary' | 'tertiary';
 
 /**
  * AI 生成参数配置
@@ -353,8 +353,23 @@ export function getSecondaryModelConfig(): AIModelConfig {
   return { model, baseUrl, apiKey };
 }
 
+/** 第三模型配置：用于额外的跨模型探索性复验，不允许回退到主模型。 */
+export function getTertiaryModelConfig(): AIModelConfig {
+  const model = process.env.THIRD_MODEL_NAME;
+  const baseUrl = process.env.THIRD_MODEL_BASE_URL;
+  const apiKey = process.env.THIRD_MODEL_API_KEY;
+  if (!model || !baseUrl || !apiKey) {
+    throw new Error(
+      '第三模型未配置：请设置 THIRD_MODEL_NAME / THIRD_MODEL_BASE_URL / THIRD_MODEL_API_KEY',
+    );
+  }
+  return { model, baseUrl, apiKey };
+}
+
 export function getModelConfig(profile: AIModelProfile = 'primary'): AIModelConfig {
-  return profile === 'secondary' ? getSecondaryModelConfig() : getDefaultModelConfig();
+  if (profile === 'secondary') return getSecondaryModelConfig();
+  if (profile === 'tertiary') return getTertiaryModelConfig();
+  return getDefaultModelConfig();
 }
 
 /**
@@ -389,6 +404,28 @@ export function buildOpenAIRequest(
     frequency_penalty: params.frequency_penalty,
     max_tokens: maxTokens || params.max_tokens
   };
+
+  // Kimi K3.1 Pro 的采样参数是固定值，且始终开启思考。显式传 temperature
+  // 等参数会被接口以 400 拒绝；改用 max_completion_tokens，并允许用
+  // reasoning_effort=low 控制探索性跑批的成本。
+  if (modelProfile === 'tertiary' && /^kimi-k3\.1-pro(?:-highspeed)?$/i.test(config.model)) {
+    delete requestBody.temperature;
+    delete requestBody.top_p;
+    delete requestBody.frequency_penalty;
+    delete requestBody.max_tokens;
+
+    const configuredEffort = process.env.THIRD_MODEL_REASONING_EFFORT;
+    requestBody.reasoning_effort =
+      configuredEffort === 'high' || configuredEffort === 'max' || configuredEffort === 'low'
+        ? configuredEffort
+        : 'low';
+
+    const configuredLimit = Number(process.env.THIRD_MODEL_MAX_COMPLETION_TOKENS || '');
+    requestBody.max_completion_tokens =
+      Number.isFinite(configuredLimit) && configuredLimit > 0
+        ? configuredLimit
+        : Math.max((maxTokens || params.max_tokens) * 4, 4096);
+  }
 
   // Qwen3 系列默认可能进入 thinking 模式，长文续写会显著拖慢；
   // 第二模型只用于生成交叉验证，默认关闭 thinking，保持与主实验可比。

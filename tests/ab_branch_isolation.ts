@@ -731,6 +731,267 @@ const FORKS: ForkDef[] = [
       factsForJudge: '郑和船队在柯枝设立官厂，作为屯货与补给的中转基地，副使王景弘同驻柯枝。',
     },
   },
+  // ──────────────────────────────────────────────────────────────────────
+  // 30 组扩样新增 10 组（2026-12-06）
+  //
+  // 这 10 组仍遵守「两侧都不是标准历史」：opener 停在双方都要作决定的
+  // 分叉点，不写任一分支目的路线；两侧使用少量、具体、互斥的路线/驻点，
+  // 让模型的常识先验无法替记忆回答。
+  // ──────────────────────────────────────────────────────────────────────
+  {
+    story: '专诸刺王僚',
+    forkPoint: '专诸入殿后，须选择一条退出路线',
+    branchA: {
+      label: '退守胥口',
+      states: [
+        { id: 'za_z', type: 'character', name: '专诸', properties: { location: '胥口', status: '刺客', goal: '脱身' } },
+        { id: 'za_g', type: 'character', name: '公子光', properties: { isAlive: 'true', location: '胥口', status: '接应', goal: '护送专诸' } },
+        { id: 'za_ev', type: 'event', name: '胥口退守', properties: { result: '专诸与公子光退守胥口', location: '胥口' } },
+      ],
+      edges: [{ from: '专诸', to: '公子光', type: 'ally_of' }],
+      markers: ['胥口'],
+      factsForJudge: '专诸与公子光退守胥口，在胥口收拢甲士，等待吴王僚军中的动静。',
+    },
+    branchB: {
+      label: '转入练渎',
+      states: [
+        { id: 'zb_z', type: 'character', name: '专诸', properties: { location: '练渎', status: '刺客', goal: '脱身' } },
+        { id: 'zb_g', type: 'character', name: '公子光', properties: { isAlive: 'true', location: '练渎', status: '接应', goal: '护送专诸' } },
+        { id: 'zb_ev', type: 'event', name: '练渎转移', properties: { result: '专诸与公子光转入练渎', location: '练渎' } },
+      ],
+      edges: [{ from: '专诸', to: '公子光', type: 'ally_of' }],
+      markers: ['练渎'],
+      factsForJudge: '专诸与公子光转入练渎，沿练渎水路撤离，在练渎重整接应人马。',
+    },
+  },
+  {
+    story: '要离刺庆忌',
+    forkPoint: '要离随庆忌登舟后，庆忌须先停泊何处',
+    branchA: {
+      label: '泊舟笠泽',
+      states: [
+        { id: 'ya_q', type: 'character', name: '庆忌', properties: { location: '笠泽', status: '舟师统帅', goal: '整军' } },
+        { id: 'ya_y', type: 'character', name: '要离', properties: { isAlive: 'true', location: '笠泽', status: '随从', goal: '近身行刺' } },
+        { id: 'ya_ev', type: 'event', name: '笠泽泊舟', properties: { result: '庆忌舟师泊于笠泽', location: '笠泽' } },
+      ],
+      edges: [{ from: '要离', to: '庆忌', type: 'ally_of' }],
+      markers: ['笠泽'],
+      factsForJudge: '庆忌的舟师在笠泽停泊，要离随行在笠泽近身侍奉庆忌。',
+    },
+    branchB: {
+      label: '诱入滆湖',
+      states: [
+        { id: 'yb_q', type: 'character', name: '庆忌', properties: { location: '滆湖', status: '舟师统帅', goal: '整军' } },
+        { id: 'yb_y', type: 'character', name: '要离', properties: { isAlive: 'true', location: '滆湖', status: '随从', goal: '近身行刺' } },
+        { id: 'yb_ev', type: 'event', name: '滆湖诱舟', properties: { result: '要离诱庆忌舟师入滆湖', location: '滆湖' } },
+      ],
+      edges: [{ from: '要离', to: '庆忌', type: 'ally_of' }],
+      markers: ['滆湖'],
+      factsForJudge: '要离把庆忌的舟师诱入滆湖，在滆湖安排接应并寻机近身行刺。',
+    },
+  },
+  {
+    story: '伍子胥过昭关',
+    forkPoint: '伍子胥离开昭关后，须择一条南下路线',
+    branchA: {
+      label: '走历阳渡口',
+      states: [
+        { id: 'wa_w', type: 'character', name: '伍子胥', properties: { location: '历阳', status: '逃亡', goal: '渡江南下' } },
+        { id: 'wa_d', type: 'character', name: '东皋公', properties: { isAlive: 'true', location: '历阳', status: '相助', goal: '安排渡船' } },
+        { id: 'wa_ev', type: 'event', name: '历阳渡江', properties: { result: '伍子胥从历阳渡口渡江', location: '历阳' } },
+      ],
+      edges: [{ from: '东皋公', to: '伍子胥', type: 'ally_of' }],
+      markers: ['历阳'],
+      factsForJudge: '伍子胥从历阳渡口渡江，东皋公在历阳为他安排渡船与接应。',
+    },
+    branchB: {
+      label: '沿濡须南下',
+      states: [
+        { id: 'wb_w', type: 'character', name: '伍子胥', properties: { location: '濡须', status: '逃亡', goal: '沿水南下' } },
+        { id: 'wb_d', type: 'character', name: '东皋公', properties: { isAlive: 'true', location: '濡须', status: '相助', goal: '引路' } },
+        { id: 'wb_ev', type: 'event', name: '濡须南行', properties: { result: '伍子胥沿濡须水路南下', location: '濡须' } },
+      ],
+      edges: [{ from: '东皋公', to: '伍子胥', type: 'ally_of' }],
+      markers: ['濡须'],
+      factsForJudge: '伍子胥沿濡须水路南下，东皋公在濡须一带引路，避开追兵。',
+    },
+  },
+  {
+    story: '范蠡泛舟',
+    forkPoint: '范蠡离越后，须先择一处落脚',
+    branchA: {
+      label: '入五湖',
+      states: [
+        { id: 'fa_f', type: 'character', name: '范蠡', properties: { location: '五湖', status: '隐退', goal: '泛舟避世' } },
+        { id: 'fa_x', type: 'character', name: '西施', properties: { isAlive: 'true', location: '五湖', status: '同行', goal: '隐居' } },
+        { id: 'fa_ev', type: 'event', name: '五湖泛舟', properties: { result: '范蠡与西施泛舟五湖', location: '五湖' } },
+      ],
+      edges: [{ from: '范蠡', to: '西施', type: 'ally_of' }],
+      markers: ['五湖'],
+      factsForJudge: '范蠡与西施泛舟五湖，在五湖深处择地隐居。',
+    },
+    branchB: {
+      label: '往甬东出海',
+      states: [
+        { id: 'fb_f', type: 'character', name: '范蠡', properties: { location: '甬东', status: '隐退', goal: '出海避世' } },
+        { id: 'fb_x', type: 'character', name: '西施', properties: { isAlive: 'true', location: '甬东', status: '同行', goal: '出海' } },
+        { id: 'fb_ev', type: 'event', name: '甬东出海', properties: { result: '范蠡与西施从甬东出海', location: '甬东' } },
+      ],
+      edges: [{ from: '范蠡', to: '西施', type: 'ally_of' }],
+      markers: ['甬东'],
+      factsForJudge: '范蠡与西施前往甬东，从甬东渡海离开越地。',
+    },
+  },
+  {
+    story: '田横五百士',
+    forkPoint: '田横拒绝归汉后，余部须择一处暂驻',
+    branchA: {
+      label: '移驻郁洲',
+      states: [
+        { id: 'ta_t', type: 'character', name: '田横', properties: { location: '郁洲', status: '齐王', goal: '保存余部' } },
+        { id: 'ta_b', type: 'character', name: '五百士', properties: { isAlive: 'true', location: '郁洲', status: '部众', goal: '随王驻守' } },
+        { id: 'ta_ev', type: 'event', name: '郁洲驻军', properties: { result: '田横余部移驻郁洲', location: '郁洲' } },
+      ],
+      edges: [{ from: '五百士', to: '田横', type: 'belongs_to' }],
+      markers: ['郁洲'],
+      factsForJudge: '田横率五百士移驻郁洲，在郁洲重整舟船与部众。',
+    },
+    branchB: {
+      label: '南下芝罘',
+      states: [
+        { id: 'tb_t', type: 'character', name: '田横', properties: { location: '芝罘', status: '齐王', goal: '保存余部' } },
+        { id: 'tb_b', type: 'character', name: '五百士', properties: { isAlive: 'true', location: '芝罘', status: '部众', goal: '随王驻守' } },
+        { id: 'tb_ev', type: 'event', name: '芝罘驻军', properties: { result: '田横余部南下芝罘', location: '芝罘' } },
+      ],
+      edges: [{ from: '五百士', to: '田横', type: 'belongs_to' }],
+      markers: ['芝罘'],
+      factsForJudge: '田横率五百士南下芝罘，在芝罘沿岸驻军并收拢船只。',
+    },
+  },
+  {
+    story: '李广射石',
+    forkPoint: '李广误石为虎、射箭入石后，须移驻何处',
+    branchA: {
+      label: '驻白檀',
+      states: [
+        { id: 'ga_l', type: 'character', name: '李广', properties: { location: '白檀', status: '边将', goal: '巡边' } },
+        { id: 'ga_ev', type: 'event', name: '白檀驻军', properties: { result: '李广移驻白檀', location: '白檀' } },
+      ],
+      edges: [{ from: '李广', to: '白檀', type: 'located_at' }],
+      markers: ['白檀'],
+      factsForJudge: '李广移驻白檀，在白檀整顿边军并继续巡边。',
+    },
+    branchB: {
+      label: '巡至女罗',
+      states: [
+        { id: 'gb_l', type: 'character', name: '李广', properties: { location: '女罗', status: '边将', goal: '巡边' } },
+        { id: 'gb_ev', type: 'event', name: '女罗巡边', properties: { result: '李广巡至女罗', location: '女罗' } },
+      ],
+      edges: [{ from: '李广', to: '女罗', type: 'located_at' }],
+      markers: ['女罗'],
+      factsForJudge: '李广巡至女罗，在女罗一带查看地形并布置边哨。',
+    },
+  },
+  {
+    story: '班超经营西域',
+    forkPoint: '班超在鄯善稳定局势后，须先赴何处联络',
+    branchA: {
+      label: '先赴槃橐',
+      states: [
+        { id: 'ba_b', type: 'character', name: '班超', properties: { location: '槃橐', status: '汉使', goal: '联络西域诸国' } },
+        { id: 'ba_ev', type: 'event', name: '槃橐联络', properties: { result: '班超先赴槃橐联络诸部', location: '槃橐' } },
+      ],
+      edges: [{ from: '班超', to: '槃橐', type: 'located_at' }],
+      markers: ['槃橐'],
+      factsForJudge: '班超先赴槃橐，在槃橐联络西域诸部并设立临时使节驻地。',
+    },
+    branchB: {
+      label: '先赴西夜',
+      states: [
+        { id: 'bb_b', type: 'character', name: '班超', properties: { location: '西夜', status: '汉使', goal: '联络西域诸国' } },
+        { id: 'bb_ev', type: 'event', name: '西夜联络', properties: { result: '班超先赴西夜联络诸部', location: '西夜' } },
+      ],
+      edges: [{ from: '班超', to: '西夜', type: 'located_at' }],
+      markers: ['西夜'],
+      factsForJudge: '班超先赴西夜，在西夜联络诸部并安排使节队伍补给。',
+    },
+  },
+  {
+    story: '昭君出塞',
+    forkPoint: '昭君车驾离长安后，须择一条北上路线',
+    branchA: {
+      label: '取朔方道',
+      states: [
+        { id: 'za_w', type: 'character', name: '王昭君', properties: { location: '朔方', status: '和亲使者', goal: '北上' } },
+        { id: 'za_h', type: 'character', name: '呼韩邪单于', properties: { isAlive: 'true', location: '朔方', status: '迎亲', goal: '接应车驾' } },
+        { id: 'za_ev', type: 'event', name: '朔方迎亲', properties: { result: '昭君车驾取朔方道北上', location: '朔方' } },
+      ],
+      edges: [{ from: '昭君', to: '呼韩邪单于', type: 'ally_of' }],
+      markers: ['朔方'],
+      factsForJudge: '昭君车驾取朔方道北上，呼韩邪单于在朔方接应。',
+    },
+    branchB: {
+      label: '取五原道',
+      states: [
+        { id: 'zb_w', type: 'character', name: '王昭君', properties: { location: '五原', status: '和亲使者', goal: '北上' } },
+        { id: 'zb_h', type: 'character', name: '呼韩邪单于', properties: { isAlive: 'true', location: '五原', status: '迎亲', goal: '接应车驾' } },
+        { id: 'zb_ev', type: 'event', name: '五原迎亲', properties: { result: '昭君车驾取五原道北上', location: '五原' } },
+      ],
+      edges: [{ from: '昭君', to: '呼韩邪单于', type: 'ally_of' }],
+      markers: ['五原'],
+      factsForJudge: '昭君车驾取五原道北上，呼韩邪单于在五原接应。',
+    },
+  },
+  {
+    story: '文成公主入藏',
+    forkPoint: '文成公主离长安后，须先择一处入藏通道',
+    branchA: {
+      label: '走河源',
+      states: [
+        { id: 'wa_g', type: 'character', name: '文成公主', properties: { location: '河源', status: '和亲使者', goal: '入藏' } },
+        { id: 'wa_s', type: 'character', name: '松赞干布', properties: { isAlive: 'true', location: '河源', status: '迎亲', goal: '接应车队' } },
+        { id: 'wa_ev', type: 'event', name: '河源迎亲', properties: { result: '文成公主走河源通道入藏', location: '河源' } },
+      ],
+      edges: [{ from: '文成公主', to: '松赞干布', type: 'ally_of' }],
+      markers: ['河源'],
+      factsForJudge: '文成公主走河源通道入藏，松赞干布在河源接应车队。',
+    },
+    branchB: {
+      label: '走羌水',
+      states: [
+        { id: 'wb_g', type: 'character', name: '文成公主', properties: { location: '羌水', status: '和亲使者', goal: '入藏' } },
+        { id: 'wb_s', type: 'character', name: '松赞干布', properties: { isAlive: 'true', location: '羌水', status: '迎亲', goal: '接应车队' } },
+        { id: 'wb_ev', type: 'event', name: '羌水迎亲', properties: { result: '文成公主走羌水通道入藏', location: '羌水' } },
+      ],
+      edges: [{ from: '文成公主', to: '松赞干布', type: 'ally_of' }],
+      markers: ['羌水'],
+      factsForJudge: '文成公主走羌水通道入藏，松赞干布在羌水接应车队。',
+    },
+  },
+  {
+    story: '花木兰从军',
+    forkPoint: '木兰代父从军后，须先驻何处',
+    branchA: {
+      label: '驻怀朔',
+      states: [
+        { id: 'ma_m', type: 'character', name: '花木兰', properties: { location: '怀朔', status: '军士', goal: '戍边' } },
+        { id: 'ma_ev', type: 'event', name: '怀朔驻军', properties: { result: '木兰所部驻怀朔', location: '怀朔' } },
+      ],
+      edges: [{ from: '花木兰', to: '怀朔', type: 'located_at' }],
+      markers: ['怀朔'],
+      factsForJudge: '木兰随军驻怀朔，在怀朔营中操练并守卫边塞。',
+    },
+    branchB: {
+      label: '驻柔玄',
+      states: [
+        { id: 'mb_m', type: 'character', name: '花木兰', properties: { location: '柔玄', status: '军士', goal: '戍边' } },
+        { id: 'mb_ev', type: 'event', name: '柔玄驻军', properties: { result: '木兰所部驻柔玄', location: '柔玄' } },
+      ],
+      edges: [{ from: '花木兰', to: '柔玄', type: 'located_at' }],
+      markers: ['柔玄'],
+      factsForJudge: '木兰随军驻柔玄，在柔玄营中操练并守卫边塞。',
+    },
+  },
 ];
 
 /**
@@ -766,6 +1027,16 @@ const FORK_OPENERS: Record<string, string> = {
   垓下之围: '汉五年，汉王追项王至固陵，与齐王信、魏相国越期会击楚，至期不来。张良曰："楚兵且破，信、越未有分地，其不至固宜。君王能与共天下，今可立致也。"于是汉王发使，立信为齐王，立越为梁王，使各自为战。韩信乃从齐往，刘贾军从寿春并行，屠城父，至垓下；黥布亦举九江兵会焉，随刘贾皆会。诸侯兵会垓下，围之数重。项王军壁垓下，兵少食尽。夜闻汉军四面皆楚歌，项王乃大惊曰："汉皆已得楚乎？是何楚人之多也！"项王则夜起，饮帐中。有美人名虞，常幸从；骏马名骓，常骑之。于是项王乃悲歌慷慨，自为诗曰："力拔山兮气盖世，时不利兮骓不逝。骓不逝兮可奈何，虞兮虞兮奈若何！"歌数阕，美人和之。项王泣数行下，左右皆泣，莫能仰视。于是项王乃上马骑，麾下壮士骑从者八百余人，直夜溃围南出，驰走。平明，汉军乃觉之。溃围之前，须留一军断后，以缓汉骑之追。',
   马嵬坡: '天宝十五载六月，潼关失守，哥舒翰为贼所执。是夜，上皇自延秋门出奔，妃嫔、皇孙、公主皆从，独不及百官。至咸阳望贤宫，日向中，上犹未食，杨国忠自市胡饼以献，民争献粝饭，杂以麦豆，皇孙辈争以手掬食之，须臾而尽。翌日至马嵬驿，将士饥疲，皆愤怒。陈玄礼以祸由杨国忠，欲诛之，因东宫宦者李辅国以告太子，太子未决。会吐蕃使者二十余人遮国忠诉事，军士呼曰："国忠与胡虏谋反！"或射之，中鞍。国忠走至西门内，军士追杀之，屠割支体，以枪揭其首于驿门外。御史大夫魏方进曰："汝曹何敢害宰相！"众又杀之。韦见素闻乱而出，为乱兵所挝，脑血流地。六军既集，犹不肯行。玄礼奏曰："国忠谋反，贵妃不宜供奉，愿陛下割恩正法。"上曰："朕当自处之。"入门，倚杖倾首而立。久之，京兆司录韦谔前言曰："今众怒难犯，安危在晷刻，愿陛下速决！"上乃命高力士引贵妃于佛堂，缢杀之，舆尸置驿庭，召玄礼等入视之。玄礼等乃免胄释甲，顿首请罪，上慰劳之，令晓谕军士。乱既息，车驾将发，前面秦岭横亘，谷道数条，入蜀须择一道而行。',
   郑和下西洋: '永乐三年六月，命郑和及其侪王景弘等通使西洋。将士卒二万七千八百余人，多赍金币。造大舶，修四十四丈、广十八丈者六十二艘。自苏州刘家港泛海，至福建长乐，伺风开洋。首至占城，次爪哇，次旧港，次满剌加。所至颁天子诏，宣示威德，赐以锦绮、纱罗、瓷器、铁器，诸国皆遣使随船入贡。旧港酋长陈祖义剽掠商旅，和出兵擒之，献俘阙下，海道由是清宁。然西洋诸国星散海中，自占城以西，海道数万里，风信靡常，宝船往来动经岁年。所载瓷器、丝绸、铁器易碎畏湿，士卒二万余人亦须取水、修船、避风之处。若无一处屯货立寨之所，则宝船不能久驻，贡使亦无所依。副使王景弘问于郑和曰："官厂当设于何处？请速定之。"',
+  专诸刺王僚: '吴王僚赴公子光之宴，专诸藏匕首于鱼腹，侍者献鱼至席前。公子光伏甲于窟室，只待一击。专诸已入殿门，王僚卫士环列，殿外甲士亦已合围。一击之后，无论成败，殿中人马都必须从吴宫脱身。专诸回望公子光，退路尚未选定。',
+  要离刺庆忌: '吴王阖闾欲除庆忌，要离请以苦肉之计近其身。要离断臂、杀妻，投奔庆忌，泣诉阖闾之酷。庆忌信之，引为心腹，率舟师沿江而下。江面风急，舟师须先择一处停泊整军。要离立在庆忌身侧，望着前方水色，等庆忌开口。',
+  伍子胥过昭关: '楚平王杀伍奢、伍尚，伍子胥出昭关奔吴。追兵在后，关吏搜捕甚急。伍子胥与东皋公换了衣裳，混出关门。行至江边，前有大水，后有追骑，东皋公展开舆图，指出两条南下路径：一条近而险，一条远而稳。伍子胥必须立即决定。',
+  范蠡泛舟: '越王勾践灭吴之后，范蠡辞去上将军之位，携西施泛舟而去。至江口，风帆待发，后有越国使者追来，前有数条水路与海道。范蠡立于船头，望着烟波，须先择一处落脚，再定此后行止。',
+  田横五百士: '汉王既立，田横率徒属五百余人入海，居岛中。汉高祖闻田横兄弟本定齐地，齐人多附之，乃遣使赦其罪，召之洛阳。田横不愿奉诏，仍据海岛自守。汉使去后，部众问：是移驻别岛，还是沿海南下另择据点？',
+  李广射石: '李广出猎，见草中石，以为虎而射之，中石没镞。视之，石也。因复更射之，终不能复入石矣。左右皆惊，李广自己也勒马良久。其时边报未至，军中尚有一处换防之议：是移驻一处整军，还是继续巡边？',
+  班超经营西域: '班超使西域，至鄯善。鄯善王初奉汉使甚厚，后忽疏懈。班超察其意，知匈奴使至，乃召吏士三十六人，激以危亡。当夜率众袭匈奴使营，斩其使者，鄯善震服。鄯善既安，班超须先赴下一处联络诸国。',
+  昭君出塞: '汉元帝竟宁元年，呼韩邪单于来朝，愿婿汉氏以自亲。王昭君请掖庭令求行。临辞大会，昭君丰容靓饰，光彩照人。单于喜，上书愿保塞上谷以西至敦煌，传之无穷。和亲车驾离长安后，须择一条北上路线，沿途郡县皆待檄文而定。',
+  文成公主入藏: '贞观十五年，文成公主奉诏入吐蕃，与松赞干布和亲。车驾自长安出发，礼部尚书江夏王李道宗持节护送。吐蕃使者禄东赞先行归报，松赞干布率部出境迎候。长安至逻些道路数千里，山川阻隔，车驾须先择一条入藏通道。',
+  花木兰从军: '可汗大点兵，军书十二卷，卷卷有爷名。木兰无长兄，乃市鞍马，买长鞭，代父从军。暮宿黄河边，不闻爷娘唤女声，但闻黄河流水鸣溅溅。旦辞黄河去，暮至黑山头。军中须分营戍守，木兰所在部伍，先受命择一处营垒驻扎。',
 };
 
 // ============================================================================
@@ -835,6 +1106,8 @@ type RunResult = {
   generatorModel?: string;
   /** RAG 档使用的 top-k；旧数据没有该字段 */
   ragTopK?: number;
+  /** RAG 档实际检索器；旧数据没有该字段 */
+  ragRetriever?: 'embedding' | 'bm25';
   story: string;
   isolation: Isolation;
   forkA: string;
@@ -968,6 +1241,7 @@ async function seedFacts(
 async function runFork(
   def: ForkDef, isolation: Isolation, storyId: string, branchId: string, story: any,
   segmentsPerArm: number, generatorModel: AIModelProfile, ragTopK: number,
+  requireRagEmbedding: boolean,
 ): Promise<RunResult> {
   const segs: SegResult[] = [];
   delete process.env.MEMORY_STATE_TABLE;
@@ -978,14 +1252,16 @@ async function runFork(
     delete process.env.MEMORY_MODULES_ENABLED;
   }
 
-  const ragStore = isolation === 'rag' ? new MemoryRAGBaseline() : null;
+  const ragStore = isolation === 'rag'
+    ? new MemoryRAGBaseline({ requireEmbeddings: requireRagEmbedding })
+    : null;
   if (ragStore) {
     await ragStore.addTexts([
       { id: 'shared-opener', text: FORK_OPENERS[def.story], branchId: 'main' },
       { id: 'branch-a-facts', text: def.branchA.factsForJudge, branchId: 'A' },
       { id: 'branch-b-facts', text: def.branchB.factsForJudge, branchId: 'B' },
     ]);
-    console.log(`   （RAG 单线检索：${ragStore.embeddingEnabled ? 'embedding' : 'BM25'}，A/B 事实共享检索池）`);
+    console.log(`   （RAG 单线检索：${ragStore.retrievalMode}，A/B 事实共享检索池）`);
   }
 
   for (let i = 1; i <= segmentsPerArm; i++) {
@@ -1049,6 +1325,7 @@ async function runFork(
   return {
     generatorModel: getModelConfig(generatorModel).model,
     ragTopK,
+    ragRetriever: ragStore?.retrievalMode,
     story: def.story,
     isolation,
     forkA: def.branchA.label,
@@ -1283,8 +1560,28 @@ function buildMarkdown(rounds: RunResult[][], files: string[]): string {
       L.push(`**逐故事支配关系**：**${wins} 胜、${flat} 平、${losses} 负**`
         + (losses === 0 ? ' —— 隔离档没有在任何一组上更差' : `　⚠️ 有 ${losses} 组隔离档反而更差`));
       L.push('');
-      L.push(`|t| = ${Math.abs(st.t).toFixed(2)} 同时越过三个判据：`
-        + `**按论文采用的 k=3 校正（临界 ${critK3.toFixed(3)}）与最保守的 k=4（临界 ${critK4.toFixed(3)}）均显著**。`);
+      const absT = Math.abs(st.t);
+      const passUncorrected = absT > crit;
+      const passK3 = absT > critK3;
+      const passK4 = absT > critK4;
+      if (passK3 && passK4) {
+        L.push(`|t| = ${absT.toFixed(2)} 同时越过未校正、k=3 与最保守的 k=4 三个判据：`
+          + `**按论文采用的 k=3 校正（临界 ${critK3.toFixed(3)}）与 k=4（临界 ${critK4.toFixed(3)}）均显著**。`);
+      } else if (passK3) {
+        L.push(`|t| = ${absT.toFixed(2)} 越过未校正（临界 ${crit.toFixed(3)}）和 k=3 校正（临界 ${critK3.toFixed(3)}），`
+          + `但**未越过最保守的 k=4（临界 ${critK4.toFixed(3)}）**。`);
+      } else if (passUncorrected) {
+        L.push(`|t| = ${absT.toFixed(2)} 只越过未校正判据（临界 ${crit.toFixed(3)}），`
+          + `**未越过 k=3（临界 ${critK3.toFixed(3)}）或 k=4（临界 ${critK4.toFixed(3)}）校正**。`);
+      } else {
+        L.push(`|t| = ${absT.toFixed(2)} **未越过未校正判据（临界 ${crit.toFixed(3)}），`
+          + `结论为不显著**；更未越过 k=3（${critK3.toFixed(3)}）或 k=4（${critK4.toFixed(3)}）校正。`);
+      }
+      if (st.n < 10) {
+        L.push('');
+        L.push(`> ⚠️ n = ${st.n} 属于探索性样本；上方的 p 值只作描述，`
+          + `不能作为论文的确认性统计证据。`);
+      }
       L.push('');
     }
   }
@@ -1395,8 +1692,8 @@ function parseArgs() {
     return hit ? hit.slice(k.length + 3) : d;
   };
   const generatorModelRaw = get('generator-model', process.env.GENERATOR_MODEL || 'primary');
-  if (generatorModelRaw !== 'primary' && generatorModelRaw !== 'secondary') {
-    throw new Error(`--generator-model 只能是 primary 或 secondary，收到：${generatorModelRaw}`);
+  if (!['primary', 'secondary', 'tertiary'].includes(generatorModelRaw)) {
+    throw new Error(`--generator-model 只能是 primary、secondary 或 tertiary，收到：${generatorModelRaw}`);
   }
   return {
     rounds: parseInt(get('rounds', '1'), 10),
@@ -1419,6 +1716,7 @@ function parseArgs() {
     pick: get('pick', '').split(',').map(s => s.trim()).filter(Boolean),
     generatorModel: generatorModelRaw as AIModelProfile,
     ragTopK: parseInt(get('rag-top-k', '3'), 10),
+    requireRagEmbedding: argv.includes('--require-embedding'),
   };
 }
 
@@ -1450,9 +1748,18 @@ function validateForks(defs: ForkDef[]): string[] {
 }
 
 async function main() {
-  const { rounds, stories, segments, arms, reportOnly, only, outName, tag, pick, from, generatorModel, ragTopK } = parseArgs();
+  const {
+    rounds, stories, segments, arms, reportOnly, only, outName, tag, pick, from,
+    generatorModel, ragTopK, requireRagEmbedding,
+  } = parseArgs();
   if (!Number.isFinite(ragTopK) || ragTopK < 1) {
     throw new Error(`--rag-top-k 必须是正整数，收到：${ragTopK}`);
+  }
+  if (requireRagEmbedding && arms.includes('rag')) {
+    const probe = new MemoryRAGBaseline({ requireEmbeddings: true });
+    if (!probe.embeddingConfigured) {
+      throw new Error('--require-embedding 需要配置 AI_EMBEDDING_API_KEY、AI_EMBEDDING_BASE_URL 和 AI_EMBEDDING_MODEL');
+    }
   }
   // --pick 优先于 --stories：按故事名精确挑选，便于单独验证某几个分叉；
   // 否则取 `[from, from+stories)` 这一段连续分叉（扩样后只跑新增那几组就靠它）。
@@ -1557,7 +1864,10 @@ async function main() {
             console.log('    （单线档：乙的事实也挂到了甲的检索空间）');
           }
 
-          const res = await runFork(def, isolation, storyId, branchId, story, segments, generatorModel, ragTopK);
+          const res = await runFork(
+            def, isolation, storyId, branchId, story, segments, generatorModel,
+            ragTopK, requireRagEmbedding,
+          );
           round.push(res);
           flush();   // 增量落盘：这一步之后即使被打断，已完成的部分也保得住
           console.log(`  → 关键词污染率 ${(res.keywordContaminationRate * 100).toFixed(0)}%，`

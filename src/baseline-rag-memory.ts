@@ -23,6 +23,8 @@ export type MemoryRAGBaselineOptions = {
   baseUrl?: string;
   model?: string;
   disableEmbeddings?: boolean;
+  /** 实验要求必须使用 embedding 时，失败不允许静默退化为 BM25。 */
+  requireEmbeddings?: boolean;
 };
 
 type StoredDocument = RagDocument & {
@@ -84,6 +86,7 @@ export class MemoryRAGBaseline {
   private readonly baseUrl: string;
   private readonly model: string;
   private readonly disableEmbeddings: boolean;
+  private readonly requireEmbeddings: boolean;
   private readonly docs: StoredDocument[] = [];
   private embeddingFailureReported = false;
 
@@ -104,10 +107,19 @@ export class MemoryRAGBaseline {
       ?? process.env.AI_EMBEDDING_MODEL
       ?? '';
     this.disableEmbeddings = opts.disableEmbeddings === true || !this.model || !this.apiKey;
+    this.requireEmbeddings = opts.requireEmbeddings === true;
+  }
+
+  get embeddingConfigured(): boolean {
+    return !this.disableEmbeddings;
   }
 
   get embeddingEnabled(): boolean {
     return !this.disableEmbeddings && !this.embeddingFailureReported;
+  }
+
+  get retrievalMode(): 'embedding' | 'bm25' {
+    return this.embeddingEnabled ? 'embedding' : 'bm25';
   }
 
   get size(): number {
@@ -118,6 +130,9 @@ export class MemoryRAGBaseline {
    * 批量写入文档。没有 embedding 配置时只建 BM25 倒排统计。
    */
   async addTexts(textList: Array<string | RagDocument>): Promise<void> {
+    if (this.requireEmbeddings && !this.embeddingEnabled) {
+      throw new Error('本次实验要求 embedding 检索，但 embedding 配置缺失或已失败');
+    }
     for (const item of textList) {
       const doc: RagDocument = typeof item === 'string' ? { text: item } : item;
       if (!doc.text.trim()) continue;
@@ -127,6 +142,9 @@ export class MemoryRAGBaseline {
       };
       if (this.embeddingEnabled) {
         const embedding = await this.getEmbedding(doc.text);
+        if (!embedding && this.requireEmbeddings) {
+          throw new Error('本次实验要求 embedding 检索，但文档向量生成失败');
+        }
         if (embedding) stored.embedding = embedding;
       }
       this.docs.push(stored);
@@ -141,6 +159,10 @@ export class MemoryRAGBaseline {
     if (this.docs.length === 0 || !query.trim()) return [];
     const k = Math.max(1, topK);
 
+    if (this.requireEmbeddings && this.docs.some(doc => !doc.embedding)) {
+      throw new Error('本次实验要求 embedding 检索，但存在未生成向量的文档');
+    }
+
     if (this.embeddingEnabled && this.docs.every(doc => doc.embedding)) {
       const queryEmbedding = await this.getEmbedding(query);
       if (queryEmbedding) {
@@ -153,8 +175,14 @@ export class MemoryRAGBaseline {
           .slice(0, k)
           .map(({ doc }) => this.toPublicDoc(doc));
       }
+      if (this.requireEmbeddings) {
+        throw new Error('本次实验要求 embedding 检索，但查询向量生成失败');
+      }
     }
 
+    if (this.requireEmbeddings) {
+      throw new Error('本次实验要求 embedding 检索，不能退化为 BM25');
+    }
     return this.retrieveLexical(query, k).map(({ doc }) => this.toPublicDoc(doc));
   }
 
@@ -234,6 +262,9 @@ export class MemoryRAGBaseline {
     } catch (error) {
       if (!this.embeddingFailureReported) {
         this.embeddingFailureReported = true;
+        if (this.requireEmbeddings) {
+          throw new Error(`embedding 检索失败：${(error as Error).message}`);
+        }
         console.warn(
           `[MemoryRAGBaseline] embedding 不可用，自动退化为 BM25 检索：${(error as Error).message}`,
         );

@@ -177,26 +177,27 @@ def figure_results():
 
     bar_panel(
         axes[1],
-        ["隔离", "单线"],
-        [12, 67],
-        [TEAL, RED],
+        ["隔离", "RAG", "单线"],
+        [4, 16, 50],
+        [TEAL, ORANGE, RED],
         "Judge 污染率",
-        "(b) 实验 B：两档主分析",
-        ylim=(0, 80),
+        "(b) DeepSeek：30 组三档",
+        ylim=(0, 60),
     )
-    axes[1].text(0.02, 0.88, "净降低 55pp；t=8.88, p=3.4e-8", transform=axes[1].transAxes, fontsize=9.2, color=MUTED)
+    axes[1].text(0.02, 0.88, "净降低 46pp；t=9.23, p=3.9e-10", transform=axes[1].transAxes, fontsize=9.2, color=MUTED)
+    axes[1].text(0.02, 0.80, "RAG vs 隔离 p=0.0020", transform=axes[1].transAxes, fontsize=9.2, color=MUTED)
 
     bar_panel(
         axes[2],
         ["隔离", "RAG", "单线"],
-        [5, 12, 61],
+        [3, 17, 45],
         [TEAL, ORANGE, RED],
         "Judge 污染率",
-        "(c) 三档同轮外部对照",
-        ylim=(0, 72),
+        "(c) Qwen：30 组三档",
+        ylim=(0, 55),
     )
-    axes[2].text(0.02, 0.88, "RAG vs 隔离 p=0.112（不显著）", transform=axes[2].transAxes, fontsize=9.2, color=MUTED)
-    axes[2].text(0.02, 0.80, "RAG vs 单线 p=1.33e-6", transform=axes[2].transAxes, fontsize=9.2, color=MUTED)
+    axes[2].text(0.02, 0.88, "净降低 43pp；t=7.24, p=5.6e-8", transform=axes[2].transAxes, fontsize=9.2, color=MUTED)
+    axes[2].text(0.02, 0.80, "RAG vs 隔离 p=0.0163", transform=axes[2].transAxes, fontsize=9.2, color=MUTED)
 
     fig.suptitle("图 3  主要实验结果", fontsize=15, fontweight="bold", x=0.04, ha="left", y=1.02)
     fig.tight_layout()

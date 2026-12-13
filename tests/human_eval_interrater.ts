@@ -249,8 +249,8 @@ function buildReport(items: Item[], aPath: string, bPath: string): string {
       L.push(`| ${i.s} | ${i.story} | ${i.index} | **${i.a}** | **${i.b}** | ${i.kw} | ${i.judge} |`);
     }
     L.push('');
-    L.push('> 逐条证据与裁决建议见 `分歧裁决记录.md`（建议：污染 4 条、干净 1 条）。');
-    L.push('> 最终裁决需由裁决人签字确认；**原始标签不覆盖**。');
+    L.push('> 以上条目需按原文证据逐条复核后裁决；请新建本次的分歧裁决记录，**不要沿用历史裁决文件或历史条数**。');
+    L.push('> 最终裁决需由裁决人签字确认；原始标签不覆盖。');
   }
   L.push('');
 

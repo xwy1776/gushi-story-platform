@@ -258,6 +258,9 @@ function main(): void {
     return;
   }
   const get = (name: string): string | undefined => {
+    const pref = `--${name}=`;
+    const eq = args.find(a => a.startsWith(pref));
+    if (eq) return eq.slice(pref.length);
     const i = args.indexOf(`--${name}`);
     return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : undefined;
   };

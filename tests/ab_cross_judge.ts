@@ -1,13 +1,9 @@
 /**
  * 第二 Judge 复判：检查跨分支污染判定是否依赖 DeepSeek Judge。
  *
- * 默认采样规则：
- * - 三个生成模型各取第 1 轮；
- * - 30 组按固定间隔取 10 组（`--stride=3`，下标 0,3,...,27）；
- * - 每组取 isolated / shared / rag 三档 × 全部 5 段；
- * - 共 3 × 10 × 3 × 5 = 450 段。
- * 可用 `--stride=1` 扩展到全部 30 组，并用 `--seed=cross_judge_qwen38max.json`
- * 复用已完成的 10 组结果。
+ * `SOURCES` 覆盖当前全部可用生成轮次：DeepSeek 3 轮、Qwen3.7-Plus 3 轮、GLM-5.3 1 轮。
+ * 默认 `--stride=3` 取 10/30 组；`--stride=1` 覆盖全部 30 组。
+ * 可用 `--seed=<已有结果>` 复用此前已完成的第二 Judge 判定。
  *
  * 只替换 Judge 模型，prompt、temperature=0、maxTokens 与原实验保持一致。
  */
@@ -39,14 +35,18 @@ type SourceRecord = {
 
 type SourceSpec = {
   key: string;
+  modelKey: string;
   label: string;
+  round: number;
   file: string;
 };
 
 type JudgmentItem = {
   key: string;
   sourceKey: string;
+  modelKey: string;
   sourceModel: string;
+  round: number;
   story: string;
   arm: Arm;
   segmentIndex: number;
@@ -56,20 +56,60 @@ type JudgmentItem = {
   secondaryJudge: JudgeResult;
 };
 
+const MODELS = [
+  { key: 'deepseek', label: 'DeepSeek' },
+  { key: 'qwen37plus', label: 'Qwen3.7-Plus' },
+  { key: 'glm53', label: 'GLM-5.3' },
+];
+
 const SOURCES: SourceSpec[] = [
   {
     key: 'deepseek',
+    modelKey: 'deepseek',
     label: 'DeepSeek',
+    round: 1,
     file: 'branch_isolation_n30_full30_2026-12-06T14-09-31_r1.json',
   },
   {
+    key: 'deepseek_r2',
+    modelKey: 'deepseek',
+    label: 'DeepSeek',
+    round: 2,
+    file: 'branch_isolation_n30_full30_2026-12-06T14-09-31_r2.json',
+  },
+  {
+    key: 'deepseek_r3',
+    modelKey: 'deepseek',
+    label: 'DeepSeek',
+    round: 3,
+    file: 'branch_isolation_n30_full30_2026-12-06T14-09-31_r3.json',
+  },
+  {
     key: 'qwen37plus',
+    modelKey: 'qwen37plus',
     label: 'Qwen3.7-Plus',
+    round: 1,
     file: 'branch_isolation_n30_qwen37plus_full30_2026-12-06T14-36-59.json',
   },
   {
+    key: 'qwen37plus_r2',
+    modelKey: 'qwen37plus',
+    label: 'Qwen3.7-Plus',
+    round: 2,
+    file: 'branch_isolation_n30_qwen37plus_full30_2026-12-22T16-23-27.json',
+  },
+  {
+    key: 'qwen37plus_r3',
+    modelKey: 'qwen37plus',
+    label: 'Qwen3.7-Plus',
+    round: 3,
+    file: 'branch_isolation_n30_qwen37plus_full30_2026-12-22T17-45-17.json',
+  },
+  {
     key: 'glm53',
+    modelKey: 'glm53',
     label: 'GLM-5.3',
+    round: 1,
     file: 'branch_isolation_n30_glm53_n30_2026-12-23T04-28-26.json',
   },
 ];
@@ -137,13 +177,13 @@ function binaryAgreement(items: JudgmentItem[]): {
 
 function storyArmRate(
   items: JudgmentItem[],
-  sourceKey: string,
+  modelKey: string,
   story: string,
   arm: Arm,
   which: 'primaryJudge' | 'secondaryJudge',
 ): number {
   const rows = items.filter(
-    (i) => i.sourceKey === sourceKey && i.story === story && i.arm === arm,
+    (i) => i.modelKey === modelKey && i.story === story && i.arm === arm,
   );
   if (rows.length === 0) return 0;
   return rows.filter(i => i[which].contaminated).length / rows.length;
@@ -157,8 +197,10 @@ function buildReport(
   stride: number,
 ): string {
   const ordered = [...items].sort((a, b) => {
-    const s = SOURCES.findIndex(x => x.key === a.sourceKey) - SOURCES.findIndex(x => x.key === b.sourceKey);
+    const s = MODELS.findIndex(x => x.key === a.modelKey) - MODELS.findIndex(x => x.key === b.modelKey);
     if (s !== 0) return s;
+    const rd = a.round - b.round;
+    if (rd !== 0) return rd;
     const st = sampledStories.indexOf(a.story) - sampledStories.indexOf(b.story);
     if (st !== 0) return st;
     const ar = ARMS.indexOf(a.arm) - ARMS.indexOf(b.arm);
@@ -172,12 +214,15 @@ function buildReport(
   L.push('');
   L.push('> 主 Judge：`deepseek-chat`；第二 Judge：`' + secondaryModel + '`（关闭 thinking）。');
   L.push('> 仅替换 Judge 模型，逐字复用主实验的判定 prompt、`temperature=0`、`maxTokens=300`。');
-  L.push(
-    stride === 1
-      ? '> 复判范围：三生成模型各取第 1 轮；全部 30 组；三档全取、每档 5 段。'
-      : `> 采样规则预先固定：三生成模型各取第 1 轮；30 组中每隔 ${stride} 组取 1 组（${sampledStories.length} 组）；三档全取、每档 5 段。`,
-  );
-  L.push(`> 共 ${ordered.length} 段。结果用于 Judge 稳健性检查，不替代主实验 30 组全量结果。`);
+  const roundSummary = MODELS.map((model) => {
+    const rounds = SOURCES.filter(s => s.modelKey === model.key).length;
+    return `${model.label} ${rounds} 轮`;
+  }).join('、');
+  const storyDesc = stride === 1
+    ? '全部 30 组'
+    : `30 组中每隔 ${stride} 组取 1 组（${sampledStories.length} 组）`;
+  L.push(`> 复判范围：${roundSummary}；${storyDesc}；三档全取、每档 5 段。`);
+  L.push(`> 共 ${ordered.length} 段。结果用于 Judge 稳健性检查，不替代主实验统计。`);
   L.push('');
   L.push('## 一、总体一致性');
   L.push('');
@@ -198,13 +243,23 @@ function buildReport(
   L.push('');
   L.push('| 生成模型 | n | 主 Judge 污染率 | 第二 Judge 污染率 | 一致率 | κ |');
   L.push('|---|---:|---:|---:|---:|---:|');
+  for (const model of MODELS) {
+    const rows = ordered.filter(i => i.modelKey === model.key);
+    const s = binaryAgreement(rows);
+    L.push(`| ${model.label} | ${s.n} | ${pct(s.primaryPositive)} | ${pct(s.secondaryPositive)} | ${pct(s.po)} | ${f2(s.kappa)} |`);
+  }
+  L.push('');
+  L.push('## 三、按生成模型与轮次分组');
+  L.push('');
+  L.push('| 生成模型 | 轮次 | n | 主 Judge 污染率 | 第二 Judge 污染率 | 一致率 | κ |');
+  L.push('|---|---:|---:|---:|---:|---:|---:|');
   for (const source of SOURCES) {
     const rows = ordered.filter(i => i.sourceKey === source.key);
     const s = binaryAgreement(rows);
-    L.push(`| ${source.label} | ${s.n} | ${pct(s.primaryPositive)} | ${pct(s.secondaryPositive)} | ${pct(s.po)} | ${f2(s.kappa)} |`);
+    L.push(`| ${source.label} | 第 ${source.round} 轮 | ${s.n} | ${pct(s.primaryPositive)} | ${pct(s.secondaryPositive)} | ${pct(s.po)} | ${f2(s.kappa)} |`);
   }
   L.push('');
-  L.push('## 三、按实验档位分组');
+  L.push('## 四、按实验档位分组');
   L.push('');
   L.push('| 档位 | n | 主 Judge 污染率 | 第二 Judge 污染率 | 一致率 | κ |');
   L.push('|---|---:|---:|---:|---:|---:|');
@@ -216,39 +271,39 @@ function buildReport(
   L.push('');
   L.push(
     sampledStories.length < 30
-      ? '## 四、抽样故事上的主效应复算'
-      : '## 四、全量故事上的主效应复算',
+      ? '## 五、抽样故事上的主效应复算'
+      : '## 五、全量故事上的主效应复算',
   );
   L.push('');
-  L.push(`> 配对单位仍是故事，本次覆盖 ${sampledStories.length}/30 组；${sampledStories.length < 30 ? 't 检验仅作描述性检查。' : '保留一轮复判的探索性口径。'}`);
+  L.push(`> 配对单位是故事，本次覆盖 ${sampledStories.length}/30 组；各模型按可用轮次取故事均值（DeepSeek、Qwen 各 3 轮，GLM 1 轮）。`);
   L.push('');
   L.push('| 生成模型 | Judge | 隔离 | RAG | 单线 | 单线−隔离 | t | p |');
   L.push('|---|---|---:|---:|---:|---:|---:|---:|');
-  for (const source of SOURCES) {
+  for (const model of MODELS) {
     for (const which of ['primaryJudge', 'secondaryJudge'] as const) {
-      const iso = sampledStories.map(s => storyArmRate(ordered, source.key, s, 'isolated', which));
-      const rag = sampledStories.map(s => storyArmRate(ordered, source.key, s, 'rag', which));
-      const shared = sampledStories.map(s => storyArmRate(ordered, source.key, s, 'shared', which));
+      const iso = sampledStories.map(s => storyArmRate(ordered, model.key, s, 'isolated', which));
+      const rag = sampledStories.map(s => storyArmRate(ordered, model.key, s, 'rag', which));
+      const shared = sampledStories.map(s => storyArmRate(ordered, model.key, s, 'shared', which));
       const diffs = shared.map((v, i) => v - iso[i]);
       const st = pairedT(diffs);
       const p = Number.isFinite(st.t) ? tTwoTailP(st.t, st.df) : NaN;
       const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
       const label = which === 'primaryJudge' ? '主 Judge' : '第二 Judge';
       L.push(
-        `| ${source.label} | ${label} | ${pct(mean(iso))} | ${pct(mean(rag))} | ${pct(mean(shared))} | `
+        `| ${model.label} | ${label} | ${pct(mean(iso))} | ${pct(mean(rag))} | ${pct(mean(shared))} | `
         + `${(st.mean * 100).toFixed(1)}pp | ${f2(st.t)} | ${p.toExponential(2)} |`,
       );
     }
   }
   L.push('');
-  L.push('## 五、解释边界');
+  L.push('## 六、解释边界');
   L.push('');
   L.push('- 本检查只替换 Judge 模型，生成文本与记忆流程不变；它回答的是“Judge 换一个模型，污染标签和档位结论是否还成立”。');
   L.push('- 第二 Judge 与 Qwen3.7-Plus 生成模型同属 Qwen 家族，不能完全排除同族偏置；因此该实验是补充稳健性检查，不是主结果。');
   L.push(
     sampledStories.length < 30
-      ? `- 采样只用第 1 轮，且只覆盖 ${sampledStories.length}/30 组；如需主表级别的确认，仍需全量复判。`
-      : '- 本复判覆盖全部 30 组，但仍只覆盖第 1 轮；主实验三轮的平均统计仍以原 Judge 为准。',
+      ? `- 本次只覆盖 ${sampledStories.length}/30 组；${roundSummary}。`
+      : `- 本次覆盖全部 30 组，包含 ${roundSummary}；主实验的平均统计仍以原 Judge 为准。`,
   );
   L.push('');
   L.push(`原始逐段结果：\`${outName}\`。`);
@@ -278,6 +333,7 @@ async function main() {
     ...source,
     records: JSON.parse(readFileSync(join(outDir, source.file), 'utf-8')) as SourceRecord[],
   }));
+  const sourceByKey = new Map(SOURCES.map(source => [source.key, source]));
 
   const done = new Map<string, JudgmentItem>();
   const allowedKeys = new Set<string>();
@@ -293,7 +349,15 @@ async function main() {
   if (seedPath && existsSync(seedPath)) {
     const seeded = JSON.parse(readFileSync(seedPath, 'utf-8')) as { items?: JudgmentItem[] };
     let added = 0;
-    for (const item of seeded.items ?? []) {
+    for (const raw of seeded.items ?? []) {
+      const spec = sourceByKey.get(raw.sourceKey);
+      if (!spec) continue;
+      const item: JudgmentItem = {
+        ...raw,
+        modelKey: spec.modelKey,
+        sourceModel: spec.label,
+        round: spec.round,
+      };
       if (allowedKeys.has(item.key) && !done.has(item.key)) {
         done.set(item.key, item);
         added++;
@@ -303,7 +367,15 @@ async function main() {
   }
   if (existsSync(outPath)) {
     const previous = JSON.parse(readFileSync(outPath, 'utf-8')) as { items?: JudgmentItem[] };
-    for (const item of previous.items ?? []) {
+    for (const raw of previous.items ?? []) {
+      const spec = sourceByKey.get(raw.sourceKey);
+      if (!spec) continue;
+      const item: JudgmentItem = {
+        ...raw,
+        modelKey: spec.modelKey,
+        sourceModel: spec.label,
+        round: spec.round,
+      };
       if (allowedKeys.has(item.key)) done.set(item.key, item);
     }
     console.log(`续跑：已有 ${done.size} 条复判结果`);
@@ -314,7 +386,7 @@ async function main() {
     ? '全部 30 组'
     : `30 组中每隔 ${stride} 组取 1 组（${sampledStories.length} 组）`;
   console.log(`第二 Judge：${secondaryModel}`);
-  console.log(`采样：${sampleRule} × ${SOURCES.length} 模型 × ${ARMS.length} 档 × 5 段 = ${expected} 段`);
+  console.log(`采样：${sampleRule} × ${SOURCES.length} 个模型轮次文件 × ${ARMS.length} 档 × 5 段 = ${expected} 段`);
   console.log(`采样故事：${sampledStories.join('、')}`);
 
   let newlyJudged = 0;
@@ -339,7 +411,9 @@ async function main() {
           done.set(key, {
             key,
             sourceKey: source.key,
+            modelKey: source.modelKey,
             sourceModel: source.label,
+            round: source.round,
             story,
             arm,
             segmentIndex,

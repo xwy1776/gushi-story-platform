@@ -1079,24 +1079,32 @@ ${branchB.factsForJudge}
 【续写正文】
 ${text}`;
 
-  try {
+  // 只对“模型返回了但 JSON 畸形”做重试；API 错误交给 callAIWithRetry 处理。
+  const maxParseAttempts = 3;
+  let lastParseError: Error | null = null;
+  for (let attempt = 1; attempt <= maxParseAttempts; attempt++) {
     // temperature=0：判定是**度量**，度量本身不能是随机的。
-    // 默认走题材推断会拿到 0.5，同一段文本两次判定可能给出相反结论。
     const raw = await callAIText(prompt, { maxTokens: 300, temperature: 0, modelProfile });
-    // 模型有时会包 ```json 代码块，抠出第一个 JSON 对象
-    const m = raw.match(/\{[\s\S]*\}/);
-    if (!m) {
-      throw new Error(`判官返回非 JSON：${raw.slice(0, 120)}`);
+    try {
+      // 模型有时会包 ```json 代码块，抠出第一个 JSON 对象
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (!m) {
+        throw new Error(`判官返回非 JSON：${raw.slice(0, 120)}`);
+      }
+      const parsed = JSON.parse(m[0]);
+      if (typeof parsed.contaminated !== 'boolean') {
+        throw new Error(`判官 JSON 缺少布尔字段 contaminated：${JSON.stringify(parsed).slice(0, 120)}`);
+      }
+      return { contaminated: parsed.contaminated, evidence: String(parsed.evidence ?? '') };
+    } catch (e) {
+      lastParseError = e instanceof Error ? e : new Error(String(e));
+      if (attempt < maxParseAttempts) {
+        console.warn(`  [judge] JSON 解析失败（${attempt}/${maxParseAttempts - 1}），重试：${lastParseError.message}`);
+      }
     }
-    const parsed = JSON.parse(m[0]);
-    if (typeof parsed.contaminated !== 'boolean') {
-      throw new Error(`判官 JSON 缺少布尔字段 contaminated：${JSON.stringify(parsed).slice(0, 120)}`);
-    }
-    return { contaminated: parsed.contaminated, evidence: String(parsed.evidence ?? '') };
-  } catch (e) {
-    console.warn(`  [judge] 判定失败，丢弃该组合：${(e as Error).message}`);
-    throw e;
   }
+  console.warn(`  [judge] 解析重试耗尽，丢弃该组合：${lastParseError?.message}`);
+  throw lastParseError ?? new Error('判官返回无法解析的 JSON');
 }
 
 // ============================================================================

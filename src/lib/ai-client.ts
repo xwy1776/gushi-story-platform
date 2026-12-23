@@ -186,7 +186,12 @@ export class AIRequestQueue {
 // ─── 全局单例 ────────────────────────────────────────────────────────
 
 /** 全局 AI 请求队列实例 */
-export const aiRequestQueue = new AIRequestQueue();
+const configuredMaxPerMinute = Number(process.env.AI_REQUEST_MAX_PER_MINUTE || '');
+export const aiRequestQueue = new AIRequestQueue(
+  Number.isFinite(configuredMaxPerMinute) && configuredMaxPerMinute > 0
+    ? { maxPerMinute: configuredMaxPerMinute }
+    : undefined,
+);
 
 // ─── 1.2 callAIWithRetry ─────────────────────────────────────────────
 

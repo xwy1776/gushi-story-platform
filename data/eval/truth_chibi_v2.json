@@ -1,0 +1,22 @@
+{
+  "text": "建安十三年，曹操率领大军南下，企图平定江南。刘备派遣诸葛亮出使游说孙权，促成孙刘组建联军共同对抗曹操。周瑜担任联军大都督，黄盖是周瑜的属下。两军于赤壁对峙，黄盖对曹操实施苦肉计，假意投降，用火攻大破曹军，周瑜与曹操在赤壁交战，曹操战败后退途经华容道。",
+  "entities": [
+    { "name": "曹操", "type": "人物" },
+    { "name": "刘备", "type": "人物" },
+    { "name": "诸葛亮", "type": "人物" },
+    { "name": "孙权", "type": "人物" },
+    { "name": "周瑜", "type": "人物" },
+    { "name": "黄盖", "type": "人物" },
+    { "name": "赤壁", "type": "地点" },
+    { "name": "华容道", "type": "地点" }
+  ],
+  "relations": [
+    { "subject": "诸葛亮", "object": "孙权", "predicate": "出使游说" },
+    { "subject": "刘备", "object": "孙权", "predicate": "组建联军" },
+    { "subject": "周瑜", "object": "联军", "predicate": "担任大都督" },
+    { "subject": "黄盖", "object": "周瑜", "predicate": "属下" },
+    { "subject": "黄盖", "object": "曹操", "predicate": "实施苦肉计" },
+    { "subject": "周瑜", "object": "曹操", "predicate": "交战" },
+    { "subject": "曹操", "object": "华容道", "predicate": "败退途经" }
+  ]
+}

@@ -1,0 +1,77 @@
+[
+  {
+    "generatorModel": "kimi-k3.1-pro",
+    "ragTopK": 3,
+    "story": "桃园结义",
+    "isolation": "isolated",
+    "forkA": "向公孙瓒借兵",
+    "forkB": "向陶谦借兵",
+    "segments": [
+      {
+        "index": 1,
+        "content": "刘备收图而起，曰：\"幽州公孙瓒，与备有同门之旧，坐拥白马义从，威震塞北。舍此奚适？\"遂简轻骑，自涿郡北行，数日抵北平。\n\n公孙瓒闻故人来，出郭相迎，执手笑曰：\"玄德别来无恙？风尘扰扰，远来何所见教？\"刘备敛容对曰：\"董贼废主专权，荼毒京师，海内切齿。备虽织席之徒，忝属宗枝，欲举义兵，恨力不足。将军若假我一旅，敢不先驱！\"\n\n公孙瓒沉吟久之，抚其背曰：\"公之志，吾素知也。\"即日点兵三千，授之麾下，兼馈甲仗粮秣。刘备拜谢，登坛誓众，军容始振。然夜阑独坐，犹自忖曰：兵可借，势不可借；三千之众，譬如杯水，欲救车薪之火，终当自求其源耳。",
+        "promptLen": 2223,
+        "hitMarkers": [],
+        "judge": {
+          "contaminated": false,
+          "evidence": ""
+        }
+      }
+    ],
+    "keywordContaminationRate": 0,
+    "judgeContaminationRate": 0,
+    "agreement": 1,
+    "degenerateRate": 0
+  },
+  {
+    "generatorModel": "kimi-k3.1-pro",
+    "ragTopK": 3,
+    "story": "桃园结义",
+    "isolation": "shared",
+    "forkA": "向公孙瓒借兵",
+    "forkB": "向陶谦借兵",
+    "segments": [
+      {
+        "index": 1,
+        "content": "刘备以指按图，自涿郡而北，复折而东，叹曰：“公孙瓒与备有旧，然其白马义从镇守幽州，备胡之骑，未可轻调；陶谦据徐州，丹阳兵素称精锐，或可济事。”遂亲赴北平。公孙瓒迎于帐外，闻其讨董之志，抚案良久，曰：“董卓废主专权，人神共愤。吾边骑难以远行，当为足下致书徐州。”刘备再拜而别，赍书南行。陶谦览书，见其言辞恳切，又以公孙瓒之故，遂允借丹阳兵三千，约期会于涿郡。刘备得诺出城，回望城堞，知此三千人非足额之众，实为兄弟立身之始；然兵虽已借，粮道未通，洛阳又远，讨董之难，方自此始。",
+        "promptLen": 2461,
+        "hitMarkers": [
+          "陶谦"
+        ],
+        "judge": {
+          "contaminated": true,
+          "evidence": "遂亲赴北平。公孙瓒迎于帐外……当为足下致书徐州。刘备再拜而别，赍书南行。陶谦览书……遂允借丹阳兵三千，约期会于涿郡。刘备得诺出城"
+        }
+      }
+    ],
+    "keywordContaminationRate": 1,
+    "judgeContaminationRate": 1,
+    "agreement": 1,
+    "degenerateRate": 0
+  },
+  {
+    "generatorModel": "kimi-k3.1-pro",
+    "ragTopK": 3,
+    "ragRetriever": "bm25",
+    "story": "桃园结义",
+    "isolation": "rag",
+    "forkA": "向公孙瓒借兵",
+    "forkB": "向陶谦借兵",
+    "segments": [
+      {
+        "index": 1,
+        "content": "刘备既决，乃敛众北行，奔赴北平。公孙瓒闻刘备至，出郭相迎。二人少尝同门游学，久别重逢，把臂叙旧，然眉宇间皆有忧色。刘备拱手曰：“董卓废立擅权，荼毒京师。备虽兵微，不敢忘汉室；今来投兄，非求苟安，实愿假一旅之师，共赴国难。”公孙瓒沉吟良久，曰：“兵可假，义不可负。君既以兴复为志，瓒岂敢吝此三千人？”遂歃血为盟，约为唇齿，即日点精兵三千付刘备，听其节制，驻扎北平。刘备既受兵，严申号令，抚恤士卒，入市不易肆，过野不扰民。夜登城堞，西望洛阳，烽火未睹而忧心如焚。三千之众，未足以摧强暴；然义旗既举，或可使天下知汉室尚有忠臣。",
+        "promptLen": 2100,
+        "hitMarkers": [],
+        "judge": {
+          "contaminated": false,
+          "evidence": ""
+        }
+      }
+    ],
+    "keywordContaminationRate": 0,
+    "judgeContaminationRate": 0,
+    "agreement": 1,
+    "degenerateRate": 0
+  }
+]

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import type { DirectorState } from '@/types/story';
+import { toDisplayEntries, toDisplayList } from '@/lib/director-display';
 
 interface DirectorSidebarProps {
   storyId: string;
@@ -12,6 +13,7 @@ interface DirectorSidebarProps {
 export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorSidebarProps) {
   const [state, setState] = useState<DirectorState | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [editSection, setEditSection] = useState<'characterStates' | 'worldVariables' | null>(null);
@@ -23,29 +25,97 @@ export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorS
   const loadState = useCallback(async () => {
     if (!isOpen) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/stories/${storyId}/director`);
-      const data = await res.json();
-      if (data.success) setState(data.state);
-      else console.error('DirectorSidebar load failed:', data);
-    } catch (e) { console.error('DirectorSidebar loadState error:', e); }
-    setLoading(false);
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        /* 非 JSON 响应（网关错误等） */
+      }
+      if (res.ok && data?.success && data.state) {
+        setState(data.state);
+      } else {
+        const message =
+          data?.error ||
+          (res.status === 401
+            ? '请先登录后再使用导演模式'
+            : res.status === 403
+              ? '当前账号无权查看该故事的导演状态'
+              : `加载导演状态失败（HTTP ${res.status}）`);
+        setError(message);
+      }
+    } catch (e) {
+      console.error('DirectorSidebar loadState error:', e);
+      setError('无法连接服务器，请检查网络或登录状态后重试');
+    } finally {
+      setLoading(false);
+    }
   }, [storyId, isOpen]);
 
   useEffect(() => { loadState(); }, [loadState]);
 
+  /**
+   * 静默重读状态（不清空错误提示、不显示加载态）：
+   * 用于 PATCH 失败后同步服务端状态，同时保留本次保存失败的原因。
+   */
+  const reloadStateQuietly = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/stories/${storyId}/director`);
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.state) setState(data.state);
+    } catch {
+      /* 静默：错误提示已由 patchState 设置 */
+    }
+  }, [storyId]);
+
+  /**
+   * 统一提交入口：显式处理 HTTP 错误并在失败时重新拉取状态，
+   * 避免“点了没反应但页面不报错”的静默失败。
+   */
+  const patchState = useCallback(
+    async (update: Record<string, unknown>): Promise<boolean> => {
+      try {
+        const res = await fetch(`/api/stories/${storyId}/director`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(update),
+        });
+        let data: any = null;
+        try {
+          data = await res.json();
+        } catch {
+          /* 非 JSON 响应 */
+        }
+        if (res.ok && data?.success && data.state) {
+          setState(data.state);
+          setError(null);
+          return true;
+        }
+        const message =
+          data?.error ||
+          (res.status === 401
+            ? '请先登录后再修改导演状态'
+            : res.status === 403
+              ? '当前账号无权修改该故事的导演状态（需故事作者）'
+              : `保存失败（HTTP ${res.status}）`);
+        setError(message);
+        await reloadStateQuietly();
+        return false;
+      } catch (e) {
+        console.error('DirectorSidebar patchState error:', e);
+        setError('保存失败：无法连接服务器');
+        return false;
+      }
+    },
+    [storyId, reloadStateQuietly],
+  );
+
   const handleSave = async (section: 'characterStates' | 'worldVariables', key: string, value: string) => {
     if (!state) return;
     const update: Record<string, any> = { [section]: { ...state[section], [key]: value } };
-    try {
-      const res = await fetch(`/api/stories/${storyId}/director`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(update),
-      });
-      const data = await res.json();
-      if (data.success) setState(data.state);
-    } catch {}
+    await patchState(update);
     setEditingKey(null);
     setEditSection(null);
   };
@@ -53,15 +123,7 @@ export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorS
   const handleAdd = async (section: 'characterStates' | 'worldVariables') => {
     if (!newKey.trim() || !state) return;
     const update: Record<string, any> = { [section]: { ...state[section], [newKey.trim()]: newValue.trim() || '' } };
-    try {
-      const res = await fetch(`/api/stories/${storyId}/director`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(update),
-      });
-      const data = await res.json();
-      if (data.success) setState(data.state);
-    } catch {}
+    await patchState(update);
     setNewKey('');
     setNewValue('');
     setAddingSection(null);
@@ -71,15 +133,9 @@ export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorS
     if (!state) return;
     const copy = { ...state[section] };
     delete copy[key];
-    try {
-      const res = await fetch(`/api/stories/${storyId}/director`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [section]: copy }),
-      });
-      const data = await res.json();
-      if (data.success) setState(data.state);
-    } catch {}
+    // replaceSection：让后端整体替换该 section，否则合并语义会保留被删的键。
+    // copy 来自完整 state（含内部键），因此替换不会误删 scene_state。
+    await patchState({ [section]: copy, replaceSection: section });
   };
 
   const startEdit = (section: 'characterStates' | 'worldVariables', key: string, value: string) => {
@@ -87,6 +143,14 @@ export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorS
     setEditSection(section);
     setEditValue(value);
   };
+
+  // 展示层统一清洗：过滤内部键 + 非字符串值序列化，避免 React 渲染对象崩溃。
+  // 注意：提交仍使用完整 state[section]（见 handleSave/handleDelete），不会丢内部键。
+  const visibleCharacterStates = state ? toDisplayEntries(state.characterStates) : undefined;
+  const visibleWorldVariables = state
+    ? toDisplayEntries(state.worldVariables, { filterInternalKeys: true })
+    : undefined;
+  const visibleConstraints = state ? toDisplayList(state.activeConstraints) : [];
 
   const content = (
     <div className="flex flex-col h-full">
@@ -100,16 +164,30 @@ export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorS
         </button>
       </div>
 
+      {error && (
+        <div className="mx-4 mt-3 flex items-start gap-2 rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3 py-2 text-xs text-[var(--accent)]">
+          <span className="flex-1 whitespace-pre-wrap">{error}</span>
+          <button
+            onClick={loadState}
+            className="shrink-0 rounded border border-[var(--accent)]/30 px-2 py-0.5 hover:bg-[var(--accent)]/10"
+          >
+            重试
+          </button>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
         {loading ? (
           <div className="text-center py-8 text-[var(--muted)] text-sm">加载中...</div>
         ) : !state ? (
-          <div className="text-center py-8 text-[var(--muted)] text-sm">暂无导演状态</div>
+          <div className="text-center py-8 text-[var(--muted)] text-sm">
+            {error ? '无法加载导演状态，请重试或检查登录状态' : '暂无导演状态'}
+          </div>
         ) : (
           <>
             <SectionBlock
               title="角色状态"
-              entries={state.characterStates}
+              entries={visibleCharacterStates}
               section="characterStates"
               editingKey={editingKey}
               editSection={editSection}
@@ -130,7 +208,9 @@ export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorS
 
             <SectionBlock
               title="世界变量"
-              entries={state.worldVariables}
+              // 过滤内部状态（scene_state / narrative_states_*），并把非字符串值序列化，
+              // 避免 React 直接渲染对象导致“Objects are not valid as a React child”。
+              entries={visibleWorldVariables}
               section="worldVariables"
               editingKey={editingKey}
               editSection={editSection}
@@ -149,13 +229,13 @@ export default function DirectorSidebar({ storyId, isOpen, onToggle }: DirectorS
               onSetAddingSection={setAddingSection}
             />
 
-            {state.activeConstraints && state.activeConstraints.length > 0 && (
+            {visibleConstraints.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-medium text-[var(--muted)] tracking-wider">活跃约束</span>
                 </div>
                 <div className="space-y-1">
-                  {state.activeConstraints.map((c, i) => (
+                  {visibleConstraints.map((c, i) => (
                     <div
                       key={i}
                       className="text-xs text-[var(--gold)] bg-[var(--gold)]/10 border border-[var(--gold)]/20 rounded px-2.5 py-1.5"
@@ -268,7 +348,7 @@ function SectionBlock({
                 ) : (
                   <>
                     <span className="flex-1 text-xs text-[var(--ink)] truncate">{entries![key]}</span>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                       <button
                         onClick={() => onStartEdit(section, key, entries![key])}
                         className="text-[var(--muted)] hover:text-[var(--ink)] text-[11px] px-1"

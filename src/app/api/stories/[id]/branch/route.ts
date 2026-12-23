@@ -5,6 +5,7 @@ import { canViewStory, canCreateBranch } from '@/lib/permissions';
 import { getOrderedChain } from '@/lib/chain-helpers';
 import { characterManager } from '@/lib/character-engine';
 import { buildFullPrompt, correctCharacterNames } from '@/lib/prompt-builder';
+import { applyTimelineFromSegmentContent } from '@/lib/timeline-writer';
 import { callAIText } from '@/lib/ai-client';
 import { triggerBackup } from '@/lib/auto-backup';
 import type { StorySegment } from '@/lib/prisma';
@@ -136,6 +137,15 @@ export async function POST(
         data: { characterIds: mentionedIds },
       });
     }
+
+    // P1：从分叉正文识别时间线信息并写入首个分支段落（失败不影响分支创建）
+    await applyTimelineFromSegmentContent({
+      storyId,
+      branchId,
+      segmentId: newSegment.id,
+      content: aiContent,
+      storyEra: story.era,
+    });
 
     triggerBackup();
     return NextResponse.json({

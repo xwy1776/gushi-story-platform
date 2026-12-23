@@ -740,6 +740,7 @@ class KnowledgeGraph {
     branchId: string,
     segmentId: string,
     callAIFn: (prompt: string) => Promise<string>,
+    options: { throwOnApiError?: boolean } = {},
   ): Promise<{ nodes: KnowledgeNode[]; edges: KnowledgeEdge[] }> {
     const prompt = `从以下故事段落中提取关键实体及其关系，输出JSON。
 
@@ -840,6 +841,9 @@ ${segmentContent.slice(0, 2500)}
 
       return { nodes: newNodes, edges: newEdges };
     } catch (e) {
+      if (options.throwOnApiError && /AI API error/.test(e instanceof Error ? e.message : String(e))) {
+        throw e;
+      }
       console.warn('[knowledge-graph] 段落实体抽取失败:', e);
       return { nodes: [], edges: [] };
     }

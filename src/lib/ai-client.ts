@@ -186,7 +186,12 @@ export class AIRequestQueue {
 // ─── 全局单例 ────────────────────────────────────────────────────────
 
 /** 全局 AI 请求队列实例 */
-export const aiRequestQueue = new AIRequestQueue();
+const configuredMaxPerMinute = Number(process.env.AI_REQUEST_MAX_PER_MINUTE || '');
+export const aiRequestQueue = new AIRequestQueue(
+  Number.isFinite(configuredMaxPerMinute) && configuredMaxPerMinute > 0
+    ? { maxPerMinute: configuredMaxPerMinute }
+    : undefined,
+);
 
 // ─── 1.2 callAIWithRetry ─────────────────────────────────────────────
 
@@ -205,6 +210,7 @@ export async function callAIWithRetry(
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= config.maxRetries; attempt++) {
+    let retryable = true;
     try {
       const response = await requestFn();
 
@@ -256,6 +262,7 @@ export async function callAIWithRetry(
       }
 
       // 其他非成功状态码（如 4xx 客户端错误）直接抛出，不重试
+      retryable = false;
       const text = await response.text();
       throw new Error(`AI API error ${response.status}: ${text}`);
 
@@ -263,7 +270,7 @@ export async function callAIWithRetry(
       lastError = error instanceof Error ? error : new Error(String(error));
 
       // 网络错误可以重试
-      if (attempt < config.maxRetries) {
+      if (retryable && attempt < config.maxRetries) {
         const delay = Math.min(
           config.baseDelay * Math.pow(2, attempt),
           config.maxDelay
@@ -276,6 +283,8 @@ export async function callAIWithRetry(
         );
 
         await new Promise(resolve => setTimeout(resolve, delay));
+      } else {
+        throw lastError;
       }
     }
   }
@@ -293,6 +302,9 @@ export interface AIModelConfig {
   baseUrl: string;
   apiKey?: string;
 }
+
+/** primary = 主实验；secondary = Qwen；tertiary = Kimi 等第三模型 */
+export type AIModelProfile = 'primary' | 'secondary' | 'tertiary';
 
 /**
  * AI 生成参数配置
@@ -335,6 +347,41 @@ export function getDefaultModelConfig(): AIModelConfig {
 }
 
 /**
+ * 第二模型配置。只用于跨模型复验，找不到时明确报错，
+ * 避免静默回退到主模型后把结果误报成第二模型。
+ */
+export function getSecondaryModelConfig(): AIModelConfig {
+  const model = process.env.SECOND_MODEL_NAME;
+  const baseUrl = process.env.SECOND_MODEL_BASE_URL;
+  const apiKey = process.env.SECOND_MODEL_API_KEY;
+  if (!model || !baseUrl || !apiKey) {
+    throw new Error(
+      '第二模型未配置：请设置 SECOND_MODEL_NAME / SECOND_MODEL_BASE_URL / SECOND_MODEL_API_KEY',
+    );
+  }
+  return { model, baseUrl, apiKey };
+}
+
+/** 第三模型配置：用于额外的跨模型探索性复验，不允许回退到主模型。 */
+export function getTertiaryModelConfig(): AIModelConfig {
+  const model = process.env.THIRD_MODEL_NAME;
+  const baseUrl = process.env.THIRD_MODEL_BASE_URL;
+  const apiKey = process.env.THIRD_MODEL_API_KEY;
+  if (!model || !baseUrl || !apiKey) {
+    throw new Error(
+      '第三模型未配置：请设置 THIRD_MODEL_NAME / THIRD_MODEL_BASE_URL / THIRD_MODEL_API_KEY',
+    );
+  }
+  return { model, baseUrl, apiKey };
+}
+
+export function getModelConfig(profile: AIModelProfile = 'primary'): AIModelConfig {
+  if (profile === 'secondary') return getSecondaryModelConfig();
+  if (profile === 'tertiary') return getTertiaryModelConfig();
+  return getDefaultModelConfig();
+}
+
+/**
  * 生成完整的 OpenAI API 请求数据
  * @param enableWebSearch 让 GLM 模型启用内置 web_search 工具联网
  * @param temperature 覆盖按题材推断的采样温度。用途：把「判定类」调用（如 LLM-as-Judge）
@@ -348,8 +395,9 @@ export function buildOpenAIRequest(
   story?: Story,
   enableWebSearch?: boolean,
   temperature?: number,
+  modelProfile: AIModelProfile = 'primary',
 ) {
-  const config = getDefaultModelConfig();
+  const config = getModelConfig(modelProfile);
   const params = story ? getGenerationParams(story) : getGenerationParams({} as Story);
 
   const messages = [
@@ -365,6 +413,37 @@ export function buildOpenAIRequest(
     frequency_penalty: params.frequency_penalty,
     max_tokens: maxTokens || params.max_tokens
   };
+
+  // 第三模型若使用 Kimi K3.1 Pro 或 GLM-5.3，采用固定的 reasoning 参数：
+  // 显式传递 temperature 等参数可能被接口拒绝，或被模型默认思考模式挤占正文。
+  // 统一改用 max_completion_tokens，并用 reasoning_effort=low 控制探索性跑批成本。
+  const isTertiaryReasoningModel =
+    /^kimi-k3\.1-pro(?:-highspeed)?$/i.test(config.model) ||
+    /^glm-5\.3$/i.test(config.model);
+  if (modelProfile === 'tertiary' && isTertiaryReasoningModel) {
+    delete requestBody.temperature;
+    delete requestBody.top_p;
+    delete requestBody.frequency_penalty;
+    delete requestBody.max_tokens;
+
+    const configuredEffort = process.env.THIRD_MODEL_REASONING_EFFORT;
+    requestBody.reasoning_effort =
+      configuredEffort === 'high' || configuredEffort === 'max' || configuredEffort === 'low'
+        ? configuredEffort
+        : 'low';
+
+    const configuredLimit = Number(process.env.THIRD_MODEL_MAX_COMPLETION_TOKENS || '');
+    requestBody.max_completion_tokens =
+      Number.isFinite(configuredLimit) && configuredLimit > 0
+        ? configuredLimit
+        : Math.max((maxTokens || params.max_tokens) * 4, 4096);
+  }
+
+  // Qwen3 系列默认可能进入 thinking 模式，长文续写会显著拖慢；
+  // 第二模型只用于生成交叉验证，默认关闭 thinking，保持与主实验可比。
+  if (modelProfile === 'secondary' && process.env.SECOND_MODEL_ENABLE_THINKING !== 'true') {
+    requestBody.enable_thinking = false;
+  }
 
   // 启用智谱 GLM 内置 web_search 工具（BigModel /paas/v4 端点支持）
   if (enableWebSearch) {
@@ -407,16 +486,20 @@ export async function callAI(prompt: string, options: {
   webSearch?: boolean;
   /** 覆盖题材温度推断（见 buildOpenAIRequest）。判定类调用传 0 以保证可复现。 */
   temperature?: number;
+  /** 生成模型档位。默认主模型；第二模型复验时传 secondary。 */
+  modelProfile?: AIModelProfile;
 } = {}): Promise<Response> {
-  const { priority = 'high', systemPrompt, maxTokens, story, webSearch, temperature } = options;
+  const { priority = 'high', systemPrompt, maxTokens, story, webSearch, temperature, modelProfile = 'primary' } = options;
 
   return aiRequestQueue.enqueue(
     () => callAIWithRetry(() => {
-      const request = buildOpenAIRequest(prompt, systemPrompt, maxTokens, story, webSearch, temperature);
+      const request = buildOpenAIRequest(prompt, systemPrompt, maxTokens, story, webSearch, temperature, modelProfile);
+      const timeoutMs = Number(process.env.AI_REQUEST_TIMEOUT_MS || 180000);
       return fetch(request.url, {
         method: 'POST',
         headers: request.headers,
         body: request.body,
+        signal: AbortSignal.timeout(timeoutMs),
       });
     }),
     priority
@@ -437,6 +520,8 @@ export async function callAIText(prompt: string, options: {
   webSearch?: boolean;
   /** 覆盖题材温度推断。判定类调用传 0 以保证可复现。 */
   temperature?: number;
+  /** 生成模型档位。默认主模型；第二模型复验时传 secondary。 */
+  modelProfile?: AIModelProfile;
 } = {}): Promise<string> {
   const response = await callAI(prompt, options);
   const data = await response.json();

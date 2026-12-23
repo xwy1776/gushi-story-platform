@@ -56,6 +56,14 @@ export default function TimelineBar({ storyId, branchId, currentSegmentId, segme
             {events.map((event, idx) => {
               const isBranch = !!nodes[idx]?.isBranchPoint;
               const isCurrent = nodes[idx]?.id === currentSegmentId;
+              // 年份/时代可能缺失（自动识别或导入数据不完整），只展示存在的字段
+              const meta = [
+                event.era,
+                event.year !== undefined && event.year !== null ? `${event.year}年` : '',
+                event.season,
+              ]
+                .filter(Boolean)
+                .join(' · ');
 
               return (
                 <div key={`${event.era}-${event.year}-${idx}`} className="relative">
@@ -71,9 +79,7 @@ export default function TimelineBar({ storyId, branchId, currentSegmentId, segme
                     }`}
                   >
                     <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[11px] font-medium text-[var(--gold)]">
-                        {event.era} · {event.year}年{event.season ? ` · ${event.season}` : ''}
-                      </span>
+                      {meta && <span className="text-[11px] font-medium text-[var(--gold)]">{meta}</span>}
                     </div>
                     <p className="text-xs text-[var(--ink)]/85 leading-relaxed">{event.description}</p>
                     {event.narrativeTime && (

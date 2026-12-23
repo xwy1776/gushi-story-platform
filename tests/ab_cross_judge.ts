@@ -1,11 +1,13 @@
 /**
  * 第二 Judge 复判：检查跨分支污染判定是否依赖 DeepSeek Judge。
  *
- * 采样规则预先固定：
+ * 默认采样规则：
  * - 三个生成模型各取第 1 轮；
- * - 30 组按固定间隔取 10 组（下标 0,3,...,27）；
+ * - 30 组按固定间隔取 10 组（`--stride=3`，下标 0,3,...,27）；
  * - 每组取 isolated / shared / rag 三档 × 全部 5 段；
  * - 共 3 × 10 × 3 × 5 = 450 段。
+ * 可用 `--stride=1` 扩展到全部 30 组，并用 `--seed=cross_judge_qwen38max.json`
+ * 复用已完成的 10 组结果。
  *
  * 只替换 Judge 模型，prompt、temperature=0、maxTokens 与原实验保持一致。
  */
@@ -74,7 +76,6 @@ const SOURCES: SourceSpec[] = [
 
 const ARMS: Arm[] = ['isolated', 'shared', 'rag'];
 const SEGMENT_INDICES = [1, 2, 3, 4, 5];
-const SAMPLED_STORIES = FORKS.filter((_, index) => index % 3 === 0).map(f => f.story);
 
 function parseArg(name: string, fallback: string): string {
   const hit = process.argv.find(arg => arg.startsWith(`--${name}=`));
@@ -148,11 +149,17 @@ function storyArmRate(
   return rows.filter(i => i[which].contaminated).length / rows.length;
 }
 
-function buildReport(items: JudgmentItem[], secondaryModel: string, outName: string): string {
+function buildReport(
+  items: JudgmentItem[],
+  secondaryModel: string,
+  outName: string,
+  sampledStories: string[],
+  stride: number,
+): string {
   const ordered = [...items].sort((a, b) => {
     const s = SOURCES.findIndex(x => x.key === a.sourceKey) - SOURCES.findIndex(x => x.key === b.sourceKey);
     if (s !== 0) return s;
-    const st = SAMPLED_STORIES.indexOf(a.story) - SAMPLED_STORIES.indexOf(b.story);
+    const st = sampledStories.indexOf(a.story) - sampledStories.indexOf(b.story);
     if (st !== 0) return st;
     const ar = ARMS.indexOf(a.arm) - ARMS.indexOf(b.arm);
     if (ar !== 0) return ar;
@@ -165,7 +172,11 @@ function buildReport(items: JudgmentItem[], secondaryModel: string, outName: str
   L.push('');
   L.push('> 主 Judge：`deepseek-chat`；第二 Judge：`' + secondaryModel + '`（关闭 thinking）。');
   L.push('> 仅替换 Judge 模型，逐字复用主实验的判定 prompt、`temperature=0`、`maxTokens=300`。');
-  L.push('> 采样规则预先固定：三生成模型各取第 1 轮；30 组中每隔 3 组取 1 组（10 组）；三档全取、每档 5 段。');
+  L.push(
+    stride === 1
+      ? '> 复判范围：三生成模型各取第 1 轮；全部 30 组；三档全取、每档 5 段。'
+      : `> 采样规则预先固定：三生成模型各取第 1 轮；30 组中每隔 ${stride} 组取 1 组（${sampledStories.length} 组）；三档全取、每档 5 段。`,
+  );
   L.push(`> 共 ${ordered.length} 段。结果用于 Judge 稳健性检查，不替代主实验 30 组全量结果。`);
   L.push('');
   L.push('## 一、总体一致性');
@@ -203,17 +214,21 @@ function buildReport(items: JudgmentItem[], secondaryModel: string, outName: str
     L.push(`| ${arm} | ${s.n} | ${pct(s.primaryPositive)} | ${pct(s.secondaryPositive)} | ${pct(s.po)} | ${f2(s.kappa)} |`);
   }
   L.push('');
-  L.push('## 四、抽样故事上的主效应复算');
+  L.push(
+    sampledStories.length < 30
+      ? '## 四、抽样故事上的主效应复算'
+      : '## 四、全量故事上的主效应复算',
+  );
   L.push('');
-  L.push('> 配对单位仍是故事，本次只有 10 组，t 检验仅作描述性检查。');
+  L.push(`> 配对单位仍是故事，本次覆盖 ${sampledStories.length}/30 组；${sampledStories.length < 30 ? 't 检验仅作描述性检查。' : '保留一轮复判的探索性口径。'}`);
   L.push('');
   L.push('| 生成模型 | Judge | 隔离 | RAG | 单线 | 单线−隔离 | t | p |');
   L.push('|---|---|---:|---:|---:|---:|---:|---:|');
   for (const source of SOURCES) {
     for (const which of ['primaryJudge', 'secondaryJudge'] as const) {
-      const iso = SAMPLED_STORIES.map(s => storyArmRate(ordered, source.key, s, 'isolated', which));
-      const rag = SAMPLED_STORIES.map(s => storyArmRate(ordered, source.key, s, 'rag', which));
-      const shared = SAMPLED_STORIES.map(s => storyArmRate(ordered, source.key, s, 'shared', which));
+      const iso = sampledStories.map(s => storyArmRate(ordered, source.key, s, 'isolated', which));
+      const rag = sampledStories.map(s => storyArmRate(ordered, source.key, s, 'rag', which));
+      const shared = sampledStories.map(s => storyArmRate(ordered, source.key, s, 'shared', which));
       const diffs = shared.map((v, i) => v - iso[i]);
       const st = pairedT(diffs);
       const p = Number.isFinite(st.t) ? tTwoTailP(st.t, st.df) : NaN;
@@ -230,7 +245,11 @@ function buildReport(items: JudgmentItem[], secondaryModel: string, outName: str
   L.push('');
   L.push('- 本检查只替换 Judge 模型，生成文本与记忆流程不变；它回答的是“Judge 换一个模型，污染标签和档位结论是否还成立”。');
   L.push('- 第二 Judge 与 Qwen3.7-Plus 生成模型同属 Qwen 家族，不能完全排除同族偏置；因此该实验是补充稳健性检查，不是主结果。');
-  L.push('- 采样只用第 1 轮，且只覆盖 10/30 组；如需主表级别的确认，仍需全量复判。');
+  L.push(
+    sampledStories.length < 30
+      ? `- 采样只用第 1 轮，且只覆盖 ${sampledStories.length}/30 组；如需主表级别的确认，仍需全量复判。`
+      : '- 本复判覆盖全部 30 组，但仍只覆盖第 1 轮；主实验三轮的平均统计仍以原 Judge 为准。',
+  );
   L.push('');
   L.push(`原始逐段结果：\`${outName}\`。`);
   return L.join('\n');
@@ -249,6 +268,11 @@ async function main() {
   const reportPath = isAbsolute(reportArg) ? reportArg : join(outDir, reportArg);
   const limitRaw = Number(parseArg('limit', '0'));
   const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : Infinity;
+  const strideRaw = Number(parseArg('stride', '3'));
+  const stride = Number.isInteger(strideRaw) && strideRaw > 0 ? strideRaw : 3;
+  const sampledStories = FORKS.filter((_, index) => index % stride === 0).map(f => f.story);
+  const seedArg = parseArg('seed', '');
+  const seedPath = seedArg ? (isAbsolute(seedArg) ? seedArg : join(outDir, seedArg)) : '';
 
   const sources = SOURCES.map(source => ({
     ...source,
@@ -256,20 +280,46 @@ async function main() {
   }));
 
   const done = new Map<string, JudgmentItem>();
+  const allowedKeys = new Set<string>();
+  for (const source of SOURCES) {
+    for (const story of sampledStories) {
+      for (const arm of ARMS) {
+        for (const segmentIndex of SEGMENT_INDICES) {
+          allowedKeys.add(`${source.key}|${story}|${arm}|${segmentIndex}`);
+        }
+      }
+    }
+  }
+  if (seedPath && existsSync(seedPath)) {
+    const seeded = JSON.parse(readFileSync(seedPath, 'utf-8')) as { items?: JudgmentItem[] };
+    let added = 0;
+    for (const item of seeded.items ?? []) {
+      if (allowedKeys.has(item.key) && !done.has(item.key)) {
+        done.set(item.key, item);
+        added++;
+      }
+    }
+    console.log(`种子复判：从 ${seedPath} 复用 ${added} 条`);
+  }
   if (existsSync(outPath)) {
     const previous = JSON.parse(readFileSync(outPath, 'utf-8')) as { items?: JudgmentItem[] };
-    for (const item of previous.items ?? []) done.set(item.key, item);
+    for (const item of previous.items ?? []) {
+      if (allowedKeys.has(item.key)) done.set(item.key, item);
+    }
     console.log(`续跑：已有 ${done.size} 条复判结果`);
   }
 
-  const expected = SOURCES.length * SAMPLED_STORIES.length * ARMS.length * SEGMENT_INDICES.length;
+  const expected = SOURCES.length * sampledStories.length * ARMS.length * SEGMENT_INDICES.length;
+  const sampleRule = stride === 1
+    ? '全部 30 组'
+    : `30 组中每隔 ${stride} 组取 1 组（${sampledStories.length} 组）`;
   console.log(`第二 Judge：${secondaryModel}`);
-  console.log(`采样：${SAMPLED_STORIES.length} 组 × ${SOURCES.length} 模型 × ${ARMS.length} 档 × 5 段 = ${expected} 段`);
-  console.log(`采样故事：${SAMPLED_STORIES.join('、')}`);
+  console.log(`采样：${sampleRule} × ${SOURCES.length} 模型 × ${ARMS.length} 档 × 5 段 = ${expected} 段`);
+  console.log(`采样故事：${sampledStories.join('、')}`);
 
   let newlyJudged = 0;
   for (const source of sources) {
-    for (const story of SAMPLED_STORIES) {
+    for (const story of sampledStories) {
       const fork = FORKS.find(f => f.story === story);
       if (!fork) throw new Error(`FORKS 中找不到故事：${story}`);
       for (const arm of ARMS) {
@@ -305,7 +355,9 @@ async function main() {
             primaryJudge: 'deepseek-chat',
             secondaryJudge: secondaryModel,
             sourceFiles: SOURCES,
-            sampledStories: SAMPLED_STORIES,
+            stride,
+            sampleRule,
+            sampledStories,
             arms: ARMS,
             segmentIndices: SEGMENT_INDICES,
             expected,
@@ -337,7 +389,7 @@ async function main() {
   }
 
   const items = [...done.values()];
-  writeFileSync(reportPath, buildReport(items, secondaryModel, outArg), 'utf-8');
+  writeFileSync(reportPath, buildReport(items, secondaryModel, outArg, sampledStories, stride), 'utf-8');
   console.log(`第二 Judge 报告：${reportPath}`);
 }
 

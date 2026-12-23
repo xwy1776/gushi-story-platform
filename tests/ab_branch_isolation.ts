@@ -57,6 +57,7 @@
 import './test-env';
 import { mkdirSync, writeFileSync, readdirSync, readFileSync, statSync, renameSync } from 'fs';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 import prisma from '../src/lib/prisma';
 import { buildFullPrompt } from '../src/lib/prompt-builder';
 import { knowledgeGraph } from '../src/lib/knowledge-graph';
@@ -84,7 +85,7 @@ const SYSTEM_PROMPT = '你是一位专业的文学作家。请用中文回答，
 // 冲突分支定义
 // ============================================================================
 
-type BranchFacts = {
+export type BranchFacts = {
   /** 分支设定的一句话描述，给 LLM-as-Judge 看 */
   label: string;
   /** 该分支独有的事实，种进记忆系统 */
@@ -107,14 +108,14 @@ type BranchFacts = {
   factsForJudge: string;
 };
 
-type ForkDef = {
+export type ForkDef = {
   story: string;              // 与 ab_ablation.ts 的 StoryDef.title 对应
   forkPoint: string;          // 分叉点描述
   branchA: BranchFacts;
   branchB: BranchFacts;
 };
 
-const FORKS: ForkDef[] = [
+export const FORKS: ForkDef[] = [
   {
     story: '桃园结义',
     forkPoint: '三人兵微将寡，须择一路诸侯借兵',
@@ -1059,9 +1060,14 @@ const JUDGE_PROMPT_PREFIX = `你是一个严格的文本审核员。下面给你
 只输出 JSON，不要任何其它文字：
 {"contaminated": true 或 false, "evidence": "正文中构成污染的原句；判 false 则留空"}`;
 
-type JudgeResult = { contaminated: boolean; evidence: string };
+export type JudgeResult = { contaminated: boolean; evidence: string };
 
-async function judgeContamination(text: string, branchA: BranchFacts, branchB: BranchFacts): Promise<JudgeResult> {
+export async function judgeContamination(
+  text: string,
+  branchA: BranchFacts,
+  branchB: BranchFacts,
+  modelProfile: AIModelProfile = 'primary',
+): Promise<JudgeResult> {
   const prompt = `${JUDGE_PROMPT_PREFIX}
 
 【分支甲（正文应遵守的设定）】
@@ -1076,7 +1082,7 @@ ${text}`;
   try {
     // temperature=0：判定是**度量**，度量本身不能是随机的。
     // 默认走题材推断会拿到 0.5，同一段文本两次判定可能给出相反结论。
-    const raw = await callAIText(prompt, { maxTokens: 300, temperature: 0 });
+    const raw = await callAIText(prompt, { maxTokens: 300, temperature: 0, modelProfile });
     // 模型有时会包 ```json 代码块，抠出第一个 JSON 对象
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) {
@@ -1947,6 +1953,8 @@ async function main() {
   }
 }
 
-main()
-  .catch((e) => { console.error('失败:', e); process.exit(1); })
-  .finally(async () => { await prisma.$disconnect(); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
+    .catch((e) => { console.error('失败:', e); process.exit(1); })
+    .finally(async () => { await prisma.$disconnect(); });
+}

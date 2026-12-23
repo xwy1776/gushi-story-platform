@@ -1079,12 +1079,17 @@ ${text}`;
     const raw = await callAIText(prompt, { maxTokens: 300, temperature: 0 });
     // 模型有时会包 ```json 代码块，抠出第一个 JSON 对象
     const m = raw.match(/\{[\s\S]*\}/);
-    if (!m) return { contaminated: false, evidence: '' };
+    if (!m) {
+      throw new Error(`判官返回非 JSON：${raw.slice(0, 120)}`);
+    }
     const parsed = JSON.parse(m[0]);
-    return { contaminated: parsed.contaminated === true, evidence: String(parsed.evidence ?? '') };
+    if (typeof parsed.contaminated !== 'boolean') {
+      throw new Error(`判官 JSON 缺少布尔字段 contaminated：${JSON.stringify(parsed).slice(0, 120)}`);
+    }
+    return { contaminated: parsed.contaminated, evidence: String(parsed.evidence ?? '') };
   } catch (e) {
-    console.warn(`  [judge] 判定失败，按未污染处理：${(e as Error).message}`);
-    return { contaminated: false, evidence: '' };
+    console.warn(`  [judge] 判定失败，丢弃该组合：${(e as Error).message}`);
+    throw e;
   }
 }
 
@@ -1294,11 +1299,11 @@ async function runFork(
 
     // 内置记忆只在前两档更新；RAG 档只把新段落写回自己的检索池。
     if (isolation !== 'rag') {
-      try { await narrativeStateTracker.updateFromSegment(storyId, branchId, segId, content); } catch {}
-      try {
-        await knowledgeGraph.extractFromSegment(content, branchId, segId, (p: string) =>
-          callAIText(p, { maxTokens: 1500, story }));
-      } catch {}
+      await narrativeStateTracker.updateFromSegment(
+        storyId, branchId, segId, content, { throwOnApiError: true },
+      );
+      await knowledgeGraph.extractFromSegment(content, branchId, segId, (p: string) =>
+        callAIText(p, { maxTokens: 1500, story }), { throwOnApiError: true });
     } else {
       await ragStore?.addTexts([{ id: segId, text: content, branchId: 'A' }]);
     }

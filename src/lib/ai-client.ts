@@ -205,6 +205,7 @@ export async function callAIWithRetry(
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= config.maxRetries; attempt++) {
+    let retryable = true;
     try {
       const response = await requestFn();
 
@@ -256,6 +257,7 @@ export async function callAIWithRetry(
       }
 
       // 其他非成功状态码（如 4xx 客户端错误）直接抛出，不重试
+      retryable = false;
       const text = await response.text();
       throw new Error(`AI API error ${response.status}: ${text}`);
 
@@ -263,7 +265,7 @@ export async function callAIWithRetry(
       lastError = error instanceof Error ? error : new Error(String(error));
 
       // 网络错误可以重试
-      if (attempt < config.maxRetries) {
+      if (retryable && attempt < config.maxRetries) {
         const delay = Math.min(
           config.baseDelay * Math.pow(2, attempt),
           config.maxDelay
@@ -276,6 +278,8 @@ export async function callAIWithRetry(
         );
 
         await new Promise(resolve => setTimeout(resolve, delay));
+      } else {
+        throw lastError;
       }
     }
   }
@@ -405,10 +409,13 @@ export function buildOpenAIRequest(
     max_tokens: maxTokens || params.max_tokens
   };
 
-  // Kimi K3.1 Pro 的采样参数是固定值，且始终开启思考。显式传 temperature
-  // 等参数会被接口以 400 拒绝；改用 max_completion_tokens，并允许用
-  // reasoning_effort=low 控制探索性跑批的成本。
-  if (modelProfile === 'tertiary' && /^kimi-k3\.1-pro(?:-highspeed)?$/i.test(config.model)) {
+  // 第三模型若使用 Kimi K3.1 Pro 或 GLM-5.3，采用固定的 reasoning 参数：
+  // 显式传递 temperature 等参数可能被接口拒绝，或被模型默认思考模式挤占正文。
+  // 统一改用 max_completion_tokens，并用 reasoning_effort=low 控制探索性跑批成本。
+  const isTertiaryReasoningModel =
+    /^kimi-k3\.1-pro(?:-highspeed)?$/i.test(config.model) ||
+    /^glm-5\.3$/i.test(config.model);
+  if (modelProfile === 'tertiary' && isTertiaryReasoningModel) {
     delete requestBody.temperature;
     delete requestBody.top_p;
     delete requestBody.frequency_penalty;

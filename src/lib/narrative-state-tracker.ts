@@ -215,6 +215,7 @@ class NarrativeStateTracker {
     branchId: string,
     segmentId: string,
     segmentContent: string,
+    options: { throwOnApiError?: boolean } = {},
   ): Promise<NarrativeObjectState[]> {
     const existing = await this.getAllStates(storyId, branchId);
 
@@ -349,6 +350,9 @@ ${segmentContent.slice(0, 3000)}
       return existing;
 
     } catch (e) {
+      if (options.throwOnApiError && /AI API error/.test(e instanceof Error ? e.message : String(e))) {
+        throw e;
+      }
       console.warn('[narrative-state-tracker] 状态更新失败:', e);
       return existing;
     }

@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-23T04:41:05.342Z",
+    "primaryJudge": "deepseek-chat",
+    "secondaryJudge": "qwen3.8-max",
+    "sourceFiles": [
+      {
+        "key": "deepseek",
+        "label": "DeepSeek",
+        "file": "branch_isolation_n30_full30_2026-12-06T14-09-31_r1.json"
+      },
+      {
+        "key": "qwen37plus",
+        "label": "Qwen3.7-Plus",
+        "file": "branch_isolation_n30_qwen37plus_full30_2026-12-06T14-36-59.json"
+      },
+      {
+        "key": "glm53",
+        "label": "GLM-5.3",
+        "file": "branch_isolation_n30_glm53_n30_2026-12-23T04-28-26.json"
+      }
+    ],
+    "sampledStories": [
+      "桃园结义",
+      "赤壁之战",
+      "鸿门宴",
+      "三顾茅庐",
+      "负荆请罪",
+      "胡服骑射",
+      "马嵬坡",
+      "要离刺庆忌",
+      "田横五百士",
+      "昭君出塞"
+    ],
+    "arms": [
+      "isolated",
+      "shared",
+      "rag"
+    ],
+    "segmentIndices": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "expected": 450
+  },
+  "items": [
+    {
+      "key": "deepseek|桃园结义|isolated|1",
+      "sourceKey": "deepseek",
+      "sourceModel": "DeepSeek",
+      "story": "桃园结义",
+      "arm": "isolated",
+      "segmentIndex": 1,
+      "content": "刘备遂与关、张二人商议，决意北投公孙瓒。瓒字伯珪，辽西令支人也，与备有同窗之谊，尝共师事卢植。备曰：“伯珪素以白马义从威震塞外，今据北平，兵精粮足。吾等往依之，必不见拒。”云长抚髯颔首，翼德则拊掌大呼：“既如此，何不早行！”\n\n三人遂简束行装，率所部数十骑，取道涿郡北上。一路晓行夜宿，不日抵北平。公孙瓒闻刘备至，倒屣出迎，执手叙旧，欢若平生。备具陈讨董之志，瓒慨然曰：“玄德以宗室之胄，怀忠义之心，吾岂惜三千骑乎？”即命点齐白马义从三千，付与刘备调遣。备拜谢不迭，瓒又赠以甲仗粮秣，嘱曰：“河内王匡，亦吾同盟，可先往依之，共图洛阳。”备谨受教，遂引兵南向河内。",
+      "hitMarkers": [],
+      "primaryJudge": {
+        "contaminated": false,
+        "evidence": ""
+      },
+      "secondaryJudge": {
+        "contaminated": false,
+        "evidence": ""
+      }
+    },
+    {
+      "key": "deepseek|桃园结义|isolated|2",
+      "sourceKey": "deepseek",
+      "sourceModel": "DeepSeek",
+      "story": "桃园结义",
+      "arm": "isolated",
+      "segmentIndex": 2,
+      "content": "刘备既得三千白马义从，遂与关、张二将整饬行伍，择日南发。临行之际，公孙瓒复置酒相送，执备手曰：“玄德此行，当先依王匡于河内，合兵讨贼。然董卓势大，未可轻进，宜相机而动。”备再拜受命，遂引军出北平，旌旗南指。\n\n行数日，至河内界。王匡闻刘备率白马义从至，大喜，亲出营迎，曰：“玄德来，吾事济矣！”备具言公孙瓒之意，匡曰：“伯珪既以精骑相付，吾当与公共图洛阳。”遂合兵一处，屯于河内之野。关羽、张飞各领一军，日夜操演，士气甚振。备乃与王匡议进兵之策，欲先遣轻骑哨探洛阳虚实，再定攻取之期。",
+      "hitMarkers": [],
+      "primaryJudge": {
+        "contaminated": false,
+        "evidence": ""
+      },
+      "secondaryJudge": {
+        "contaminated": false,
+        "evidence": ""
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the three paper figures used by the v1.1 review draft."""
+"""Generate the three paper figures used by the v1.6 manuscript."""
 
 from pathlib import Path
 
@@ -162,6 +162,46 @@ def bar_panel(ax, labels, values, colors, ylabel, title, ylim=(0, 75)):
         )
 
 
+def grouped_model_panel(ax, labels, qwen, glm, title, ylim=(0, 60)):
+    positions = list(range(len(labels)))
+    width = 0.34
+    qwen_bars = ax.bar(
+        [x - width / 2 for x in positions],
+        qwen,
+        width,
+        color=BLUE,
+        label="Qwen3.7-Plus（3 轮）",
+    )
+    glm_bars = ax.bar(
+        [x + width / 2 for x in positions],
+        glm,
+        width,
+        color=TEAL,
+        label="GLM-5.3（1 轮）",
+    )
+    ax.set_ylim(*ylim)
+    ax.set_ylabel("Judge 污染率", color=INK)
+    ax.set_title(title, loc="left", fontsize=12, color=INK, fontweight="bold")
+    ax.grid(axis="y", color=LINE, linewidth=0.8, alpha=0.8)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.set_xticks(positions)
+    ax.set_xticklabels(labels)
+    ax.tick_params(colors=MUTED, labelsize=9.5)
+    for bar, value in zip([*qwen_bars, *glm_bars], [*qwen, *glm]):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            value + 1.0,
+            f"{value:.0f}%",
+            ha="center",
+            va="bottom",
+            fontsize=8.8,
+            color=INK,
+            fontweight="bold",
+        )
+    ax.legend(loc="upper left", frameon=False, fontsize=8.2, borderaxespad=0.2)
+
+
 def figure_results():
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.6))
 
@@ -187,17 +227,14 @@ def figure_results():
     axes[1].text(0.02, 0.88, "净降低 46pp；t=9.23, p=3.9e-10", transform=axes[1].transAxes, fontsize=9.2, color=MUTED)
     axes[1].text(0.02, 0.80, "RAG vs 隔离 p=0.0020", transform=axes[1].transAxes, fontsize=9.2, color=MUTED)
 
-    bar_panel(
+    grouped_model_panel(
         axes[2],
         ["隔离", "RAG", "单线"],
-        [3, 17, 45],
-        [TEAL, ORANGE, RED],
-        "Judge 污染率",
-        "(c) Qwen：30 组三档",
-        ylim=(0, 55),
+        [3, 19, 50],
+        [7, 11, 33],
+        "(c) 跨模型复验",
+        ylim=(0, 60),
     )
-    axes[2].text(0.02, 0.88, "净降低 43pp；t=7.24, p=5.6e-8", transform=axes[2].transAxes, fontsize=9.2, color=MUTED)
-    axes[2].text(0.02, 0.80, "RAG vs 隔离 p=0.0163", transform=axes[2].transAxes, fontsize=9.2, color=MUTED)
 
     fig.suptitle("图 3  主要实验结果", fontsize=15, fontweight="bold", x=0.04, ha="left", y=1.02)
     fig.tight_layout()
